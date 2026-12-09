@@ -1,70 +1,129 @@
-import { SymbolView } from 'expo-symbols';
-import { Link, Tabs } from 'expo-router';
-import { Platform, Pressable } from 'react-native';
+import { useCart } from "@/contexts/CartContext";
+import { Ionicons } from "@expo/vector-icons";
+import { Tabs } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import Colors from '@/constants/Colors';
-import { useColorScheme } from '@/components/useColorScheme';
-import { useClientOnlyValue } from '@/components/useClientOnlyValue';
+const COLORS = {
+  navy: "#102A4C",
+  blue: "#2878E5",
+  muted: "#8492A6",
+  border: "#E7EDF5",
+};
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+function TabsContent() {
+  const insets = useSafeAreaInsets();
+  const { cartCount } = useCart();
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme].tint,
-        // Disable the static render of the header on web
-        // to prevent a hydration error in React Navigation v6.
-        headerShown: useClientOnlyValue(false, true),
-      }}>
+        headerShown: false,
+        tabBarActiveTintColor: COLORS.blue,
+        tabBarInactiveTintColor: COLORS.muted,
+
+        tabBarStyle: {
+          height: 64 + insets.bottom,
+          paddingTop: 6,
+          paddingBottom: Math.max(insets.bottom, 8),
+          backgroundColor: "#FFFFFF",
+          borderTopColor: COLORS.border,
+          borderTopWidth: 1,
+          elevation: 10,
+        },
+
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: "600",
+          marginTop: 2,
+        },
+
+        tabBarIconStyle: {
+          marginTop: 1,
+        },
+      }}
+    >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Tab One',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'chevron.left.forwardslash.chevron.right',
-                android: 'code',
-                web: 'code',
-              }}
-              tintColor={color}
-              size={28}
+          title: "Home",
+          tabBarIcon: ({ focused, size }) => (
+            <Ionicons
+              name="home-outline"
+              size={size}
+              color={focused ? COLORS.blue : COLORS.muted}
             />
-          ),
-          headerRight: () => (
-            <Link href="/modal" asChild>
-              <Pressable style={{ marginRight: 15 }}>
-                {({ pressed }) => (
-                  <SymbolView
-                    name={{ ios: 'info.circle', android: 'info', web: 'info' }}
-                    size={25}
-                    tintColor={Colors[colorScheme].text}
-                    style={{ opacity: pressed ? 0.5 : 1 }}
-                  />
-                )}
-              </Pressable>
-            </Link>
           ),
         }}
       />
+
       <Tabs.Screen
-        name="two"
+        name="stores"
         options={{
-          title: 'Tab Two',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'chevron.left.forwardslash.chevron.right',
-                android: 'code',
-                web: 'code',
-              }}
-              tintColor={color}
-              size={28}
+          title: "Stores",
+          tabBarIcon: ({ focused, size }) => (
+            <Ionicons
+              name="storefront-outline"
+              size={size}
+              color={focused ? COLORS.blue : COLORS.muted}
             />
           ),
         }}
       />
+
+      <Tabs.Screen
+        name="cart"
+        options={{
+          title: "Cart",
+          tabBarBadge: cartCount > 0 ? cartCount : undefined,
+          tabBarBadgeStyle: {
+            backgroundColor: "#DC2626",
+            color: "#FFFFFF",
+            fontSize: 10,
+            fontWeight: "800",
+          },
+          tabBarIcon: ({ focused, size }) => (
+            <Ionicons
+              name="cart-outline"
+              size={size}
+              color={focused ? COLORS.blue : COLORS.muted}
+            />
+          ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="orders"
+        options={{
+          title: "Orders",
+          tabBarIcon: ({ focused, size }) => (
+            <Ionicons
+              name="receipt-outline"
+              size={size}
+              color={focused ? COLORS.blue : COLORS.muted}
+            />
+          ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="account"
+        options={{
+          title: "Account",
+          tabBarIcon: ({ focused, size }) => (
+            <Ionicons
+              name="person-outline"
+              size={size}
+              color={focused ? COLORS.blue : COLORS.muted}
+            />
+          ),
+        }}
+      />
+
+      <Tabs.Screen name="two" options={{ href: null }} />
     </Tabs>
   );
+}
+
+export default function TabLayout() {
+  return <TabsContent />;
 }
