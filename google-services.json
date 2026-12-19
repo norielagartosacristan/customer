@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "917460603613",
+    "project_id": "movo-customer",
+    "storage_bucket": "movo-customer.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:917460603613:android:b886f97ee39c9a1dc6c134",
+        "android_client_info": {
+          "package_name": "com.nsacristan77.movogo.customer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBufPfrdDLM0f17Ui0iC-4gv4NcfyUMTFQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

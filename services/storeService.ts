@@ -1,4 +1,4 @@
-﻿import { apiRequest } from './api';
+﻿import { apiRequest } from "./api";
 
 export interface Store {
   id: string;
@@ -19,11 +19,13 @@ interface StoresResponse {
   };
 }
 
-export async function getStores(): Promise<Store[]> {
-  const response = await apiRequest<StoresResponse>('/stores');
+export async function getStores(addressId: string): Promise<Store[]> {
+  const response = await apiRequest<StoresResponse>(
+    `/stores?addressId=${encodeURIComponent(addressId)}`,
+  );
 
   if (!response.success) {
-    throw new Error('Unable to load stores.');
+    throw new Error("Unable to load stores.");
   }
 
   return response.data.stores;

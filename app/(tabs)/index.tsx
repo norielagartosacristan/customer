@@ -1,13 +1,14 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { useCart } from "@/contexts/CartContext";
+import { Address, getAddresses } from "@/services/addressService";
 import { API_URL } from "@/services/api";
 import { addCartItem } from "@/services/cartService";
 import { getProducts, Product } from "@/services/productService";
 import { getStores, Store } from "@/services/storeService";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -49,6 +50,7 @@ function formatPrice(price: number) {
 export default function HomeScreen() {
   const [stores, setStores] = useState<Store[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [productsLoading, setProductsLoading] = useState(true);
@@ -56,54 +58,177 @@ export default function HomeScreen() {
   const [error, setError] = useState("");
   const [productsError, setProductsError] = useState("");
   const { user } = useAuth();
+  const [deliveryAddress, setDeliveryAddress] = useState<Address | null>(null);
+
+  const loadCatalog = useCallback(
+    async (addressId: string | null, isActive: () => boolean = () => true) => {
+      if (user && !addressId) {
+        if (isActive()) {
+          setStores([]);
+          setProducts([]);
+          setError("");
+          setProductsError("");
+          setLoading(false);
+          setProductsLoading(false);
+          setRefreshing(false);
+        }
+        return;
+      }
+
+      if (isActive()) {
+        setLoading(true);
+        setProductsLoading(true);
+        setError("");
+        setProductsError("");
+      }
+
+      const productsPromise = getProducts(addressId);
+
+      const storesPromise = addressId
+        ? getStores(addressId)
+        : Promise.resolve([] as Store[]);
+
+      const [storesResult, productsResult] = await Promise.allSettled([
+        storesPromise,
+        productsPromise,
+      ]);
+
+      if (!isActive()) return;
+
+      if (storesResult.status === "fulfilled") {
+        setStores(storesResult.value);
+        setError("");
+      } else {
+        setStores([]);
+        setError(
+          storesResult.reason instanceof Error
+            ? storesResult.reason.message
+            : "Unable to load stores.",
+        );
+      }
+
+      if (productsResult.status === "fulfilled") {
+        setProducts(productsResult.value);
+        setProductsError("");
+      } else {
+        setProducts([]);
+        setProductsError(
+          productsResult.reason instanceof Error
+            ? productsResult.reason.message
+            : "Unable to load products.",
+        );
+      }
+
+      setLoading(false);
+      setProductsLoading(false);
+      setRefreshing(false);
+    },
+    [user],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
+
+      const loadHome = async () => {
+        setDeliveryAddress(null);
+        setStores([]);
+        setProducts([]);
+        setLoading(true);
+        setProductsLoading(true);
+
+        if (!user) {
+          await loadCatalog(null, () => isActive);
+          return;
+        }
+
+        try {
+          const addresses = await getAddresses();
+
+          if (!isActive) return;
+
+          const defaultAddress =
+            addresses.find((address) => address.isDefault) ??
+            addresses[0] ??
+            null;
+
+          setDeliveryAddress(defaultAddress);
+
+          await loadCatalog(defaultAddress?.id ?? null, () => isActive);
+        } catch (err) {
+          if (!isActive) return;
+
+          setDeliveryAddress(null);
+          setStores([]);
+          setProducts([]);
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load delivery address.",
+          );
+          setProductsError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load delivery address.",
+          );
+          setLoading(false);
+          setProductsLoading(false);
+        }
+      };
+
+      void loadHome();
+
+      return () => {
+        isActive = false;
+      };
+    }, [user?.id, loadCatalog]),
+  );
+
+  const deliveryLocationText =
+    user && deliveryAddress
+      ? [
+          deliveryAddress.streetAddress,
+          deliveryAddress.barangay?.name,
+          deliveryAddress.barangay?.municipality?.name,
+          deliveryAddress.barangay?.municipality?.province,
+        ]
+          .filter(Boolean)
+          .join(", ")
+      : "Select delivery location";
+
   const { refreshCartCount } = useCart();
   const [addingProductId, setAddingProductId] = useState<string | null>(null);
 
-  const loadStores = useCallback(async () => {
-    try {
-      setError("");
-      const result = await getStores();
-      setStores(result);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load stores.");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  const categories = useMemo(() => {
+    const categoryMap = new Map<string, string>();
 
-  const loadProducts = useCallback(async () => {
-    try {
-      setProductsError("");
-      const result = await getProducts();
-      setProducts(result);
-    } catch (err) {
-      setProductsError(
-        err instanceof Error ? err.message : "Unable to load products.",
-      );
-    } finally {
-      setProductsLoading(false);
-    }
-  }, []);
+    products.forEach((product) => {
+      if (product.categoryId && product.category?.trim()) {
+        categoryMap.set(product.categoryId, product.category.trim());
+      }
+    });
 
-  useEffect(() => {
-    loadStores();
-    loadProducts();
-  }, [loadStores, loadProducts]);
+    return Array.from(categoryMap.values()).sort((a, b) => a.localeCompare(b));
+  }, [products]);
 
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    const availableProducts = products.filter((product) => product.stock > 0);
+    return products.filter((product) => {
+      const isAvailable = product.stock > 0;
 
-    if (!query) return availableProducts;
+      const matchesCategory =
+        selectedCategory === null || product.category === selectedCategory;
 
-    return availableProducts.filter((product) =>
-      `${product.name} ${product.category || ""} ${product.storeName}`
-        .toLowerCase()
-        .includes(query),
-    );
-  }, [products, search]);
+      const matchesSearch =
+        !query ||
+        `${product.name} ${product.category || ""} ${product.storeName}`
+          .toLowerCase()
+          .includes(query);
+
+      return isAvailable && matchesCategory && matchesSearch;
+    });
+  }, [products, search, selectedCategory]);
 
   const filteredStores = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -117,8 +242,7 @@ export default function HomeScreen() {
 
   const onRefresh = () => {
     setRefreshing(true);
-    loadStores();
-    loadProducts();
+    void loadCatalog(deliveryAddress?.id ?? null);
   };
 
   const handleAddToCart = async (productId: string, buyNow = false) => {
@@ -175,24 +299,30 @@ export default function HomeScreen() {
         <View style={styles.header}>
           <View style={styles.headerTop}>
             <View>
-              <Text style={styles.brand}>
-                MOVO <Text style={styles.brandAccent}>GO</Text>
-              </Text>
-              <Text style={styles.tagline}>Your town. Delivered.</Text>
+              <Text style={styles.brand}>MOVO</Text>
+              <Text style={styles.tagline}>YOUR TOWN. DELIVERED.</Text>
             </View>
 
-            <View style={styles.locationIcon}>
-              <Ionicons name="location" size={23} color="#FFFFFF" />
-            </View>
+            <Pressable
+              style={styles.locationIcon}
+              onPress={() => router.push("/addresses")}
+            >
+              <Ionicons name="location-outline" size={23} color="#FFFFFF" />
+            </Pressable>
           </View>
 
           <View style={styles.locationSection}>
-            <Text style={styles.locationLabel}>YOUR DELIVERY LOCATION</Text>
-            <View style={styles.locationRow}>
-              <Ionicons name="location-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.locationText}>Ragay, Camarines Sur</Text>
+            <Text style={styles.locationLabel}>DELIVERING TO</Text>
+            <Pressable
+              style={styles.locationRow}
+              onPress={() => router.push("/addresses")}
+            >
+              <Ionicons name="location" size={18} color={COLORS.orange} />
+              <Text style={styles.locationText} numberOfLines={2}>
+                {deliveryLocationText}
+              </Text>
               <Ionicons name="chevron-down" size={17} color="#FFFFFF" />
-            </View>
+            </Pressable>
           </View>
 
           <View style={styles.searchContainer}>
@@ -200,7 +330,7 @@ export default function HomeScreen() {
             <TextInput
               value={search}
               onChangeText={setSearch}
-              placeholder="Search products or stores..."
+              placeholder="What are you looking for?"
               placeholderTextColor={COLORS.muted}
               style={styles.searchInput}
               returnKeyType="search"
@@ -213,18 +343,130 @@ export default function HomeScreen() {
           </View>
         </View>
 
+        {/* CATEGORIES */}
+        <View style={styles.categorySection}>
+          <View style={styles.categoryHeader}>
+            <View>
+              <Text style={styles.sectionTitle}>Categories</Text>
+              <Text style={styles.sectionSubtitle}>
+                Find products by category
+              </Text>
+            </View>
+
+            {selectedCategory !== null && (
+              <Pressable onPress={() => setSelectedCategory(null)}>
+                <Text style={styles.clearCategoryText}>Clear</Text>
+              </Pressable>
+            )}
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoryList}
+          >
+            <Pressable
+              style={styles.categoryItem}
+              onPress={() => setSelectedCategory(null)}
+            >
+              <View
+                style={[
+                  styles.categoryIcon,
+                  selectedCategory === null && styles.categoryIconActive,
+                ]}
+              >
+                <Ionicons
+                  name="apps-outline"
+                  size={23}
+                  color={selectedCategory === null ? "#FFFFFF" : COLORS.blue}
+                />
+              </View>
+              <Text
+                style={[
+                  styles.categoryText,
+                  selectedCategory === null && styles.categoryTextActive,
+                ]}
+              >
+                All
+              </Text>
+            </Pressable>
+
+            {categories.map((category) => {
+              const active = selectedCategory === category;
+
+              let icon: keyof typeof Ionicons.glyphMap = "grid-outline";
+
+              switch (category.toLowerCase()) {
+                case "food & beverages":
+                  icon = "fast-food-outline";
+                  break;
+                case "electronics":
+                  icon = "phone-portrait-outline";
+                  break;
+                case "fruits & vegetables":
+                  icon = "nutrition-outline";
+                  break;
+                case "personal care":
+                  icon = "heart-outline";
+                  break;
+              }
+
+              return (
+                <Pressable
+                  key={category}
+                  style={styles.categoryItem}
+                  onPress={() => setSelectedCategory(category)}
+                >
+                  <View
+                    style={[
+                      styles.categoryIcon,
+                      active && styles.categoryIconActive,
+                    ]}
+                  >
+                    <Ionicons
+                      name={icon}
+                      size={23}
+                      color={active ? "#FFFFFF" : COLORS.blue}
+                    />
+                  </View>
+
+                  <Text
+                    style={[
+                      styles.categoryText,
+                      active && styles.categoryTextActive,
+                    ]}
+                    numberOfLines={2}
+                  >
+                    {category}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+
         <View style={styles.content}>
           <View style={styles.welcomeCard}>
             <View style={styles.welcomeTextContainer}>
-              <Text style={styles.welcomeEyebrow}>WELCOME TO MOVO GO</Text>
+              <View style={styles.heroBadge}>
+                <View style={styles.heroBadgeDot} />
+                <Text style={styles.welcomeEyebrow}>LOCAL MARKETPLACE</Text>
+              </View>
+
               <Text style={styles.welcomeTitle}>
-                Local favorites,{"\n"}delivered to you.
+                Everything local.{"\n"}Delivered to you.
               </Text>
+
               <Text style={styles.welcomeSubtitle}>
-                Discover products from your local stores.
+                Discover your favorite products from stores around your
+                community.
               </Text>
             </View>
-            <Ionicons name="bicycle" size={65} color={COLORS.orange} />
+
+            <View style={styles.heroIllustration}>
+              <Ionicons name="bicycle" size={66} color={COLORS.orange} />
+              <View style={styles.heroIllustrationCircle} />
+            </View>
           </View>
 
           {/* PRODUCTS */}
@@ -232,12 +474,12 @@ export default function HomeScreen() {
             <View>
               <Text style={styles.sectionTitle}>Discover Products</Text>
               <Text style={styles.sectionSubtitle}>
-                Shop local products in Ragay
+                Shop local products in your delivery area
               </Text>
             </View>
             <View style={styles.storeCount}>
               <Text style={styles.storeCountText}>
-                {products.length} PRODUCTS
+                {filteredProducts.length} PRODUCTS
               </Text>
             </View>
           </View>
@@ -256,7 +498,7 @@ export default function HomeScreen() {
               />
               <Text style={styles.stateTitle}>Unable to load products</Text>
               <Text style={styles.stateText}>{productsError}</Text>
-              <Text style={styles.retryText} onPress={loadProducts}>
+              <Text style={styles.retryText} onPress={onRefresh}>
                 Try again
               </Text>
             </View>
@@ -264,7 +506,11 @@ export default function HomeScreen() {
             <View style={styles.stateContainer}>
               <Ionicons name="cube-outline" size={42} color={COLORS.muted} />
               <Text style={styles.stateTitle}>No products found</Text>
-              <Text style={styles.stateText}>Try another search term.</Text>
+              <Text style={styles.stateText}>
+                {selectedCategory
+                  ? `No available products in ${selectedCategory}.`
+                  : "Try another search term."}
+              </Text>
             </View>
           ) : (
             <View style={styles.productGrid}>
@@ -330,7 +576,7 @@ export default function HomeScreen() {
             <View>
               <Text style={styles.sectionTitle}>Stores Near You</Text>
               <Text style={styles.sectionSubtitle}>
-                Discover local businesses in Ragay
+                Discover stores in your delivery area
               </Text>
             </View>
             <View style={styles.storeCount}>
@@ -352,7 +598,7 @@ export default function HomeScreen() {
               />
               <Text style={styles.stateTitle}>Unable to load stores</Text>
               <Text style={styles.stateText}>{error}</Text>
-              <Text style={styles.retryText} onPress={loadStores}>
+              <Text style={styles.retryText} onPress={onRefresh}>
                 Try again
               </Text>
             </View>
@@ -372,7 +618,17 @@ export default function HomeScreen() {
                 const imageUrl = getImageUrl(store.coverImage || store.logo);
 
                 return (
-                  <View key={store.id} style={styles.storeCard}>
+                  <Pressable
+                    key={store.id}
+                    style={styles.storeCard}
+                    onPress={() => {
+                      const storePath = `/store/${store.id}`;
+
+                      console.log("OPENING STORE:", storePath);
+
+                      router.push(storePath as any);
+                    }}
+                  >
                     <View style={styles.storeImageContainer}>
                       {imageUrl ? (
                         <Image
@@ -424,7 +680,7 @@ export default function HomeScreen() {
                         />
                       </View>
                     </View>
-                  </View>
+                  </Pressable>
                 );
               })}
             </View>
@@ -432,7 +688,7 @@ export default function HomeScreen() {
 
           <View style={styles.footer}>
             <Text style={styles.footerText}>
-              MOVO GO • Supporting local businesses in Ragay
+              MOVO GO • Supporting local businesses near you
             </Text>
           </View>
         </View>
@@ -634,11 +890,15 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   storeList: {
-    gap: 14,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    rowGap: 14,
   },
   storeCard: {
+    width: "48.5%",
     backgroundColor: "#FFFFFF",
-    borderRadius: 16,
+    borderRadius: 14,
     overflow: "hidden",
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -778,5 +1038,93 @@ const styles = StyleSheet.create({
 
   disabledButton: {
     opacity: 0.6,
+  },
+  categorySection: {
+    marginTop: 25,
+    marginBottom: 2,
+  },
+
+  categoryHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 14,
+  },
+
+  categoryList: {
+    gap: 16,
+    paddingBottom: 5,
+  },
+
+  categoryItem: {
+    width: 76,
+    alignItems: "center",
+    gap: 7,
+  },
+
+  categoryIcon: {
+    width: 58,
+    height: 58,
+    borderRadius: 19,
+    backgroundColor: "#EAF2FF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  categoryIconActive: {
+    backgroundColor: COLORS.blue,
+  },
+
+  categoryText: {
+    color: COLORS.text,
+    fontSize: 10,
+    fontWeight: "700",
+    textAlign: "center",
+    minHeight: 28,
+  },
+
+  categoryTextActive: {
+    color: COLORS.blue,
+    fontWeight: "900",
+  },
+
+  clearCategoryText: {
+    color: COLORS.blue,
+    fontSize: 12,
+    fontWeight: "800",
+  },
+
+  heroBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    marginBottom: 13,
+  },
+
+  heroBadgeDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 5,
+    backgroundColor: COLORS.orange,
+  },
+
+  heroIllustration: {
+    width: 76,
+    height: 76,
+    borderRadius: 25,
+    backgroundColor: "#294565",
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 5,
+  },
+
+  heroIllustrationCircle: {
+    position: "absolute",
+    width: 12,
+    height: 12,
+    borderRadius: 8,
+    backgroundColor: COLORS.orange,
+    top: 7,
+    right: 7,
   },
 });

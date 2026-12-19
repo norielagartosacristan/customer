@@ -409,12 +409,7 @@ export default function CartScreen() {
 
               <Pressable
                 style={styles.checkoutButton}
-                onPress={() =>
-                  Alert.alert(
-                    "Coming Next",
-                    "Address selection and COD checkout will be added in the next step.",
-                  )
-                }
+                onPress={() => router.push("/checkout")}
               >
                 <Text style={styles.checkoutButtonText}>
                   Proceed to Checkout

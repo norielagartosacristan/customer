@@ -1,21 +1,22 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { useCart } from "@/contexts/CartContext";
+import { getAddresses } from "@/services/addressService";
 import { API_URL } from "@/services/api";
 import { addCartItem } from "@/services/cartService";
 import { getProducts, Product } from "@/services/productService";
 import { Ionicons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  Alert,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -57,44 +58,74 @@ export default function ProductDetailsScreen() {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let mounted = true;
+  useFocusEffect(
+    useCallback(() => {
+      let mounted = true;
 
-    async function loadProduct() {
-      try {
-        setLoading(true);
-        setError("");
+      async function loadProduct() {
+        try {
+          setLoading(true);
+          setError("");
 
-        const products = await getProducts();
-        const selectedProduct = products.find((item) => item.id === id);
+          if (!user) {
+            setProduct(null);
+            setError("Please sign in to browse products.");
+            return;
+          }
 
-        if (!mounted) return;
+          const addresses = await getAddresses();
+          const selectedAddress =
+            addresses.find((address) => address.isDefault) ??
+            addresses[0] ??
+            null;
 
-        if (!selectedProduct) {
-          setError("This product could not be found.");
-          return;
+          if (!selectedAddress) {
+            setProduct(null);
+            setError("Please select a delivery address first.");
+            return;
+          }
+
+          const products = await getProducts(selectedAddress.id);
+          const selectedProduct = products.find((item) => item.id === id);
+
+          if (!mounted) return;
+
+          if (!selectedProduct) {
+            setProduct(null);
+            setError(
+              "This product is not available in your selected delivery area.",
+            );
+            return;
+          }
+
+          setProduct(selectedProduct);
+        } catch (err) {
+          if (!mounted) return;
+
+          setProduct(null);
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load product details.",
+          );
+        } finally {
+          if (mounted) setLoading(false);
         }
-
-        setProduct(selectedProduct);
-      } catch (err) {
-        if (!mounted) return;
-
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Unable to load product details.",
-        );
-      } finally {
-        if (mounted) setLoading(false);
       }
-    }
 
-    if (id) loadProduct();
+      if (id) {
+        void loadProduct();
+      } else {
+        setProduct(null);
+        setError("Invalid product.");
+        setLoading(false);
+      }
 
-    return () => {
-      mounted = false;
-    };
-  }, [id]);
+      return () => {
+        mounted = false;
+      };
+    }, [id, user]),
+  );
 
   const handleAddToCart = async (buyNow = false) => {
     if (!product) return;

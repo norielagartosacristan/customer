@@ -2,18 +2,18 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    KeyboardAvoidingView,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
-import { useAuth } from "../contexts/AuthContext";
+import { LoginMode, useAuth } from "../contexts/AuthContext";
 
 const COLORS = {
   navy: "#102A4C",
@@ -23,15 +23,17 @@ const COLORS = {
   background: "#F5F8FC",
   muted: "#8492A6",
   border: "#E2E9F2",
-  red: "#D64545",
 };
 
 export default function LoginScreen() {
-  const { signIn } = useAuth();
+  const { signIn, user } = useAuth();
+
+  const [mode, setMode] = useState<LoginMode>("CUSTOMER");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+
   const handleLogin = async () => {
     if (!identifier.trim() || !password) {
       Alert.alert(
@@ -44,12 +46,23 @@ export default function LoginScreen() {
     try {
       setLoading(true);
 
-      await signIn({
-        identifier: identifier.trim(),
-        password,
-      });
+      const authenticatedUser = await signIn(
+        {
+          identifier: identifier.trim(),
+          password,
+        },
+        mode,
+      );
 
-      router.replace("/(tabs)");
+      if (mode === "MERCHANT") {
+        if (authenticatedUser.mustChangePassword) {
+          router.replace("/change-password" as any);
+        } else {
+          router.replace("/merchant");
+        }
+      } else {
+        router.replace("/(tabs)");
+      }
     } catch (error) {
       Alert.alert(
         "Login failed",
@@ -66,7 +79,6 @@ export default function LoginScreen() {
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={0}
     >
       <ScrollView
         contentContainerStyle={styles.content}
@@ -83,16 +95,66 @@ export default function LoginScreen() {
             <Ionicons name="bicycle" size={34} color={COLORS.white} />
           </View>
 
-          <Text style={styles.logoText}>
-            MOVO <Text style={styles.logoAccent}>GO</Text>
-          </Text>
+          <Text style={styles.logoText}>MOVO</Text>
           <Text style={styles.tagline}>Your town. Your stores. Delivered.</Text>
         </View>
 
         <View style={styles.formContainer}>
           <Text style={styles.title}>Welcome back!</Text>
+          <Text style={styles.subtitle}>Choose how you want to sign in.</Text>
+
+          <View style={styles.modeSelector}>
+            <Pressable
+              style={[
+                styles.modeButton,
+                mode === "CUSTOMER" && styles.modeButtonActive,
+              ]}
+              onPress={() => setMode("CUSTOMER")}
+              disabled={loading}
+            >
+              <Ionicons
+                name="person-outline"
+                size={19}
+                color={mode === "CUSTOMER" ? COLORS.white : COLORS.muted}
+              />
+              <Text
+                style={[
+                  styles.modeText,
+                  mode === "CUSTOMER" && styles.modeTextActive,
+                ]}
+              >
+                Customer
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={[
+                styles.modeButton,
+                mode === "MERCHANT" && styles.modeButtonActive,
+              ]}
+              onPress={() => setMode("MERCHANT")}
+              disabled={loading}
+            >
+              <Ionicons
+                name="storefront-outline"
+                size={19}
+                color={mode === "MERCHANT" ? COLORS.white : COLORS.muted}
+              />
+              <Text
+                style={[
+                  styles.modeText,
+                  mode === "MERCHANT" && styles.modeTextActive,
+                ]}
+              >
+                Merchant
+              </Text>
+            </Pressable>
+          </View>
+
           <Text style={styles.subtitle}>
-            Sign in to continue shopping with MOVO GO.
+            {mode === "CUSTOMER"
+              ? "Sign in to continue shopping with MOVO."
+              : "Sign in to manage your store or staff operations."}
           </Text>
 
           <Text style={styles.label}>Email or Phone Number</Text>
@@ -106,7 +168,6 @@ export default function LoginScreen() {
               onChangeText={setIdentifier}
               autoCapitalize="none"
               autoCorrect={false}
-              keyboardType="default"
               editable={!loading}
             />
           </View>
@@ -128,7 +189,10 @@ export default function LoginScreen() {
               autoCapitalize="none"
               editable={!loading}
             />
-            <Pressable onPress={() => setShowPassword(!showPassword)}>
+            <Pressable
+              onPress={() => setShowPassword(!showPassword)}
+              disabled={loading}
+            >
               <Ionicons
                 name={showPassword ? "eye-off-outline" : "eye-outline"}
                 size={21}
@@ -146,21 +210,25 @@ export default function LoginScreen() {
               <ActivityIndicator color={COLORS.white} />
             ) : (
               <>
-                <Text style={styles.loginButtonText}>Sign In</Text>
+                <Text style={styles.loginButtonText}>
+                  Sign In as {mode === "CUSTOMER" ? "Customer" : "Merchant"}
+                </Text>
                 <Ionicons name="arrow-forward" size={20} color={COLORS.white} />
               </>
             )}
           </Pressable>
 
-          <View style={styles.registerContainer}>
-            <Text style={styles.registerText}>Don't have an account? </Text>
-            <Pressable onPress={() => router.push("/register")}>
-              <Text style={styles.registerLink}>Create Account</Text>
-            </Pressable>
-          </View>
+          {mode === "CUSTOMER" && (
+            <View style={styles.registerContainer}>
+              <Text style={styles.registerText}>Don't have an account? </Text>
+              <Pressable onPress={() => router.push("/register")}>
+                <Text style={styles.registerLink}>Create Account</Text>
+              </Pressable>
+            </View>
+          )}
         </View>
 
-        <Text style={styles.footer}>MOVO GO • Local delivery made easy.</Text>
+        <Text style={styles.footer}>MOVO • Local delivery made easy.</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -209,9 +277,6 @@ const styles = StyleSheet.create({
     color: COLORS.navy,
     letterSpacing: 1,
   },
-  logoAccent: {
-    color: COLORS.blue,
-  },
   tagline: {
     fontSize: 12,
     color: COLORS.muted,
@@ -232,8 +297,36 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.muted,
     marginTop: 7,
-    marginBottom: 25,
+    marginBottom: 20,
     lineHeight: 20,
+  },
+  modeSelector: {
+    flexDirection: "row",
+    padding: 5,
+    backgroundColor: COLORS.background,
+    borderRadius: 14,
+    marginBottom: 18,
+    gap: 6,
+  },
+  modeButton: {
+    flex: 1,
+    minHeight: 46,
+    borderRadius: 10,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 8,
+  },
+  modeButtonActive: {
+    backgroundColor: COLORS.navy,
+  },
+  modeText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: COLORS.muted,
+  },
+  modeTextActive: {
+    color: COLORS.white,
   },
   label: {
     fontSize: 13,

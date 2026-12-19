@@ -118,6 +118,16 @@ function TabsContent() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="store"
+        options={{
+          title: "Store",
+          tabBarButton: () => null,
+          tabBarItemStyle: {
+            display: "none",
+          },
+        }}
+      />
 
       <Tabs.Screen name="two" options={{ href: null }} />
     </Tabs>

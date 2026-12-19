@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "com.nsacristan77.movogo.customer",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#102A4C",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -36,10 +37,22 @@
           "backgroundColor": "#102A4C"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "4ea601a5-153a-4aaa-909e-19158a16644c"
+      }
+    },
+    "owner": "nsacristan77"
   }
 }

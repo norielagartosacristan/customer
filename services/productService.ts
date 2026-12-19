@@ -20,8 +20,14 @@ interface ProductsResponse {
   };
 }
 
-export async function getProducts(): Promise<Product[]> {
-  const response = await apiRequest<ProductsResponse>("/products");
+export async function getProducts(
+  addressId?: string | null,
+): Promise<Product[]> {
+  const endpoint = addressId
+    ? `/products?addressId=${encodeURIComponent(addressId)}`
+    : "/products";
+
+  const response = await apiRequest<ProductsResponse>(endpoint);
 
   if (!response.success) {
     throw new Error("Unable to load products.");

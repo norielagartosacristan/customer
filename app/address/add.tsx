@@ -1,30 +1,32 @@
 import { useAuth } from "@/contexts/AuthContext";
 import {
-    AddressType,
-    Barangay,
-    createAddress,
-    getBarangays,
-    getMunicipalities,
-    Municipality,
+  AddressType,
+  Barangay,
+  createAddress,
+  getBarangays,
+  getMunicipalities,
+  getProvinces,
+  Municipality,
+  Province,
 } from "@/services/addressService";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    FlatList,
-    KeyboardAvoidingView,
-    Modal,
-    Platform,
-    Pressable,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    Switch,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 const COLORS = {
@@ -39,7 +41,7 @@ const COLORS = {
 };
 
 type LocationOption = {
-  id: string;
+  code: string;
   name: string;
 };
 
@@ -57,10 +59,17 @@ export default function AddAddressScreen() {
   const [addressType, setAddressType] = useState<AddressType>("HOME");
   const [isDefault, setIsDefault] = useState(false);
 
+  const [provinces, setProvinces] = useState<Province[]>([]);
   const [municipalities, setMunicipalities] = useState<Municipality[]>([]);
   const [barangays, setBarangays] = useState<Barangay[]>([]);
+
+  const [selectedProvince, setSelectedProvince] = useState<Province | null>(
+    null,
+  );
+
   const [selectedMunicipality, setSelectedMunicipality] =
     useState<Municipality | null>(null);
+
   const [selectedBarangay, setSelectedBarangay] = useState<Barangay | null>(
     null,
   );
@@ -71,22 +80,47 @@ export default function AddAddressScreen() {
   const [modalVisible, setModalVisible] = useState(false);
   const [modalTitle, setModalTitle] = useState("");
   const [modalOptions, setModalOptions] = useState<LocationOption[]>([]);
-  const [modalTarget, setModalTarget] = useState<"municipality" | "barangay">(
-    "municipality",
-  );
+  const [modalTarget, setModalTarget] = useState<
+    "province" | "municipality" | "barangay"
+  >("province");
 
   useEffect(() => {
-    loadMunicipalities();
+    loadProvinces();
   }, []);
 
-  const loadMunicipalities = async () => {
+  const loadProvinces = async () => {
     try {
       setLoadingLocations(true);
-      const result = await getMunicipalities();
+
+      const result = await getProvinces();
+      setProvinces(result);
+    } catch (error) {
+      Alert.alert(
+        "Unable to load provinces",
+        error instanceof Error ? error.message : "Please try again.",
+      );
+    } finally {
+      setLoadingLocations(false);
+    }
+  };
+
+  const handleProvinceSelect = async (province: Province) => {
+    setSelectedProvince(province);
+    setSelectedMunicipality(null);
+    setSelectedBarangay(null);
+
+    setMunicipalities([]);
+    setBarangays([]);
+    setModalVisible(false);
+
+    try {
+      setLoadingLocations(true);
+
+      const result = await getMunicipalities(province.code);
       setMunicipalities(result);
     } catch (error) {
       Alert.alert(
-        "Unable to load locations",
+        "Unable to load municipalities",
         error instanceof Error ? error.message : "Please try again.",
       );
     } finally {
@@ -102,7 +136,8 @@ export default function AddAddressScreen() {
 
     try {
       setLoadingBarangays(true);
-      const result = await getBarangays(municipality.id);
+
+      const result = await getBarangays(municipality.code);
       setBarangays(result);
     } catch (error) {
       Alert.alert(
@@ -114,15 +149,36 @@ export default function AddAddressScreen() {
     }
   };
 
+  const openProvincePicker = () => {
+    setModalTarget("province");
+    setModalTitle("Select Province");
+
+    setModalOptions(
+      provinces.map((item) => ({
+        code: item.code,
+        name: item.name,
+      })),
+    );
+
+    setModalVisible(true);
+  };
+
   const openMunicipalityPicker = () => {
+    if (!selectedProvince) {
+      Alert.alert("Select province", "Please select a province first.");
+      return;
+    }
+
     setModalTarget("municipality");
     setModalTitle("Select Municipality");
+
     setModalOptions(
       municipalities.map((item) => ({
-        id: item.id,
+        code: item.code,
         name: `${item.name}, ${item.province}`,
       })),
     );
+
     setModalVisible(true);
   };
 
@@ -134,26 +190,41 @@ export default function AddAddressScreen() {
 
     setModalTarget("barangay");
     setModalTitle("Select Barangay");
+
     setModalOptions(
       barangays.map((item) => ({
-        id: item.id,
+        code: item.code,
         name: item.name,
       })),
     );
+
     setModalVisible(true);
   };
 
   const handleOptionSelect = (option: LocationOption) => {
+    if (modalTarget === "province") {
+      const province = provinces.find((item) => item.code === option.code);
+
+      if (province) {
+        handleProvinceSelect(province);
+      }
+
+      return;
+    }
+
     if (modalTarget === "municipality") {
-      const municipality = municipalities.find((item) => item.id === option.id);
+      const municipality = municipalities.find(
+        (item) => item.code === option.code,
+      );
 
       if (municipality) {
         handleMunicipalitySelect(municipality);
       }
+
       return;
     }
 
-    const barangay = barangays.find((item) => item.id === option.id);
+    const barangay = barangays.find((item) => item.code === option.code);
 
     if (barangay) {
       setSelectedBarangay(barangay);
@@ -178,6 +249,11 @@ export default function AddAddressScreen() {
       return;
     }
 
+    if (!selectedProvince) {
+      Alert.alert("Required", "Please select a province.");
+      return;
+    }
+
     if (!selectedMunicipality) {
       Alert.alert("Required", "Please select a municipality.");
       return;
@@ -197,7 +273,11 @@ export default function AddAddressScreen() {
         recipientName: recipientName.trim(),
         recipientPhone: recipientPhone.trim(),
         streetAddress: streetAddress.trim(),
-        barangayId: selectedBarangay.id,
+
+        provinceCode: selectedProvince.code,
+        municipalityCode: selectedMunicipality.code,
+        barangayCode: selectedBarangay.code,
+
         landmark: landmark.trim() || null,
         isDefault,
       });
@@ -345,12 +425,40 @@ export default function AddAddressScreen() {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Delivery Location</Text>
 
-            <Text style={styles.label}>Municipality *</Text>
+            <Text style={styles.label}>Province *</Text>
 
             <Pressable
               style={styles.selectButton}
-              onPress={openMunicipalityPicker}
+              onPress={openProvincePicker}
               disabled={loadingLocations}
+            >
+              <Text
+                style={[
+                  styles.selectText,
+                  !selectedProvince && styles.placeholder,
+                ]}
+              >
+                {loadingLocations && !selectedProvince
+                  ? "Loading provinces..."
+                  : (selectedProvince?.name ?? "Select province")}
+              </Text>
+
+              {loadingLocations && !selectedProvince ? (
+                <ActivityIndicator size="small" color={COLORS.blue} />
+              ) : (
+                <Ionicons name="chevron-down" size={19} color={COLORS.muted} />
+              )}
+            </Pressable>
+
+            <Text style={styles.label}>Municipality *</Text>
+
+            <Pressable
+              style={[
+                styles.selectButton,
+                !selectedProvince && styles.disabledSelect,
+              ]}
+              onPress={openMunicipalityPicker}
+              disabled={!selectedProvince || loadingLocations}
             >
               <Text
                 style={[
@@ -358,14 +466,12 @@ export default function AddAddressScreen() {
                   !selectedMunicipality && styles.placeholder,
                 ]}
               >
-                {loadingLocations
+                {loadingLocations && selectedProvince
                   ? "Loading municipalities..."
-                  : selectedMunicipality
-                    ? `${selectedMunicipality.name}, ${selectedMunicipality.province}`
-                    : "Select municipality"}
+                  : (selectedMunicipality?.name ?? "Select municipality")}
               </Text>
 
-              {loadingLocations ? (
+              {loadingLocations && selectedProvince ? (
                 <ActivityIndicator size="small" color={COLORS.blue} />
               ) : (
                 <Ionicons name="chevron-down" size={19} color={COLORS.muted} />
@@ -406,9 +512,10 @@ export default function AddAddressScreen() {
                 size={18}
                 color={COLORS.blue}
               />
+
               <Text style={styles.locationNoteText}>
                 Delivery availability and fee will be checked using your
-                selected barangay.
+                selected barangay and municipality.
               </Text>
             </View>
           </View>
@@ -473,7 +580,7 @@ export default function AddAddressScreen() {
             ) : (
               <FlatList
                 data={modalOptions}
-                keyExtractor={(item) => item.id}
+                keyExtractor={(item) => item.code}
                 keyboardShouldPersistTaps="handled"
                 renderItem={({ item }) => (
                   <Pressable

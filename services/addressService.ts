@@ -2,15 +2,26 @@ import { apiRequest } from "./api";
 
 export type AddressType = "HOME" | "WORK" | "OTHER";
 
-export interface Municipality {
-  id: string;
+export interface Province {
+  code: string;
   name: string;
+  region: string;
+}
+
+export interface Municipality {
+  code: string;
+  name: string;
+  type: string;
   province: string;
+  region: string;
 }
 
 export interface Barangay {
-  id: string;
+  code: string;
   name: string;
+  province: string;
+  city_municipality: string;
+  region: string;
 }
 
 export interface Address {
@@ -48,7 +59,9 @@ export interface AddressInput {
   recipientName: string;
   recipientPhone: string;
   streetAddress: string;
-  barangayId?: string | null;
+  provinceCode: string;
+  municipalityCode: string;
+  barangayCode: string;
   landmark?: string | null;
   latitude?: number | null;
   longitude?: number | null;
@@ -63,6 +76,13 @@ export interface DeliveryQuote {
   province: string;
   deliveryFee: number;
   estimatedDeliveryMinutes: number | null;
+}
+
+interface ProvincesResponse {
+  success: boolean;
+  data: {
+    provinces: Province[];
+  };
 }
 
 interface MunicipalitiesResponse {
@@ -101,9 +121,21 @@ interface DeliveryQuoteResponse {
   };
 }
 
-export async function getMunicipalities(): Promise<Municipality[]> {
+export async function getProvinces(): Promise<Province[]> {
+  const response = await apiRequest<ProvincesResponse>("/locations/provinces");
+
+  if (!response.success) {
+    throw new Error("Unable to load provinces.");
+  }
+
+  return response.data.provinces;
+}
+
+export async function getMunicipalities(
+  provinceCode: string,
+): Promise<Municipality[]> {
   const response = await apiRequest<MunicipalitiesResponse>(
-    "/locations/municipalities",
+    `/locations/provinces/${provinceCode}/municipalities`,
   );
 
   if (!response.success) {
@@ -114,10 +146,10 @@ export async function getMunicipalities(): Promise<Municipality[]> {
 }
 
 export async function getBarangays(
-  municipalityId: string,
+  municipalityCode: string,
 ): Promise<Barangay[]> {
   const response = await apiRequest<BarangaysResponse>(
-    `/locations/municipalities/${municipalityId}/barangays`,
+    `/locations/municipalities/${municipalityCode}/barangays`,
   );
 
   if (!response.success) {
