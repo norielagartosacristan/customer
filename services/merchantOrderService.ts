@@ -58,6 +58,7 @@ export interface MerchantOrder {
   codPayment?: {
     status: string;
     amount: OrderAmount;
+    collectedAt: string | null;
   } | null;
 }
 

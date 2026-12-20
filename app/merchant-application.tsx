@@ -2,15 +2,15 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 import { useAuth } from "../contexts/AuthContext";
@@ -304,21 +304,28 @@ export default function MerchantApplicationScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   header: {
-    backgroundColor: C.navy,
-    paddingTop: 55,
+    backgroundColor: C.white,
+    paddingTop: 20,
     paddingHorizontal: 22,
     paddingBottom: 27,
     borderBottomLeftRadius: 26,
     borderBottomRightRadius: 26,
+    borderBottomWidth: 1,
+    borderBottomColor: "#E8EDF3",
   },
   headerTop: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  brand: { color: C.white, fontSize: 20, fontWeight: "900", letterSpacing: 2 },
+  brand: {
+    color: C.navy,
+    fontSize: 20,
+    fontWeight: "900",
+    letterSpacing: 2,
+  },
   headerCaption: {
-    color: "#AFC4DF",
+    color: C.muted,
     fontSize: 9,
     fontWeight: "800",
     letterSpacing: 2,
@@ -328,7 +335,7 @@ const styles = StyleSheet.create({
     width: 47,
     height: 47,
     borderRadius: 15,
-    backgroundColor: "#FFFFFF20",
+    backgroundColor: "#F0F4F9",
     alignItems: "center",
     justifyContent: "center",
   },

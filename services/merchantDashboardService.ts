@@ -1,89 +1,86 @@
 import type { MerchantOrder } from "./merchantOrderService";
 
-export type DashboardPeriod = "TODAY" | "THIS_WEEK" | "THIS_MONTH" | "ALL_TIME";
-
-export interface MerchantDashboardStats {
-  totalOrders: number;
-  pending: number;
-  confirmed: number;
-  processing: number;
-  readyForPickup: number;
-  completed: number;
-  cancelled: number;
-  codCollected: number;
+export interface MerchantSalesStats {
+  totalSales: number;
+  salesToday: number;
+  salesThisMonth: number;
+  dailySales: {
+    date: string;
+    label: string;
+    amount: number;
+  }[];
 }
 
-function getPeriodStart(period: DashboardPeriod, now: Date): Date | null {
-  const start = new Date(now);
-
-  switch (period) {
-    case "TODAY":
-      start.setHours(0, 0, 0, 0);
-      return start;
-
-    case "THIS_WEEK": {
-      start.setHours(0, 0, 0, 0);
-      const day = start.getDay();
-      const daysSinceMonday = (day + 6) % 7;
-      start.setDate(start.getDate() - daysSinceMonday);
-      return start;
-    }
-
-    case "THIS_MONTH":
-      start.setDate(1);
-      start.setHours(0, 0, 0, 0);
-      return start;
-
-    case "ALL_TIME":
-      return null;
-  }
+function getCollectedSales(orders: MerchantOrder[]) {
+  return orders.filter(
+    (order) =>
+      order.codPayment?.status === "COLLECTED" &&
+      order.codPayment.collectedAt &&
+      !Number.isNaN(new Date(order.codPayment.collectedAt).getTime()),
+  );
 }
 
-export function calculateMerchantDashboardStats(
+export function calculateMerchantSalesStats(
   orders: MerchantOrder[],
-  period: DashboardPeriod,
   now = new Date(),
-): MerchantDashboardStats {
-  const periodStart = getPeriodStart(period, now);
+): MerchantSalesStats {
+  const collectedOrders = getCollectedSales(orders);
 
-  const filteredOrders = orders.filter((order) => {
-    const createdAt = new Date(order.createdAt);
+  const todayStart = new Date(now);
+  todayStart.setHours(0, 0, 0, 0);
 
-    if (Number.isNaN(createdAt.getTime())) {
-      return false;
-    }
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
-    return !periodStart || createdAt >= periodStart;
+  const totalSales = collectedOrders.reduce(
+    (sum, order) => sum + Number(order.codPayment?.amount || 0),
+    0,
+  );
+
+  const salesToday = collectedOrders.reduce((sum, order) => {
+    const collectedAt = new Date(order.codPayment!.collectedAt!);
+
+    return collectedAt >= todayStart && collectedAt <= now
+      ? sum + Number(order.codPayment?.amount || 0)
+      : sum;
+  }, 0);
+
+  const salesThisMonth = collectedOrders.reduce((sum, order) => {
+    const collectedAt = new Date(order.codPayment!.collectedAt!);
+
+    return collectedAt >= monthStart && collectedAt <= now
+      ? sum + Number(order.codPayment?.amount || 0)
+      : sum;
+  }, 0);
+
+  const dailySales = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(now);
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() - (6 - index));
+
+    const nextDate = new Date(date);
+    nextDate.setDate(nextDate.getDate() + 1);
+
+    const amount = collectedOrders.reduce((sum, order) => {
+      const collectedAt = new Date(order.codPayment!.collectedAt!);
+
+      return collectedAt >= date && collectedAt < nextDate
+        ? sum + Number(order.codPayment?.amount || 0)
+        : sum;
+    }, 0);
+
+    return {
+      date: date.toISOString().slice(0, 10),
+      label: date.toLocaleDateString("en-PH", {
+        weekday: "short",
+      }),
+      amount,
+    };
   });
 
   return {
-    totalOrders: filteredOrders.length,
-
-    pending: filteredOrders.filter((order) => order.status === "PENDING")
-      .length,
-
-    confirmed: filteredOrders.filter((order) => order.status === "CONFIRMED")
-      .length,
-
-    processing: filteredOrders.filter((order) => order.status === "PROCESSING")
-      .length,
-
-    readyForPickup: filteredOrders.filter(
-      (order) => order.delivery?.status === "READY_FOR_PICKUP",
-    ).length,
-
-    completed: filteredOrders.filter((order) => order.status === "COMPLETED")
-      .length,
-
-    cancelled: filteredOrders.filter((order) => order.status === "CANCELLED")
-      .length,
-
-    codCollected: filteredOrders.reduce((total, order) => {
-      if (order.codPayment?.status !== "COLLECTED") {
-        return total;
-      }
-
-      return total + Number(order.codPayment.amount || 0);
-    }, 0),
+    totalSales,
+    salesToday,
+    salesThisMonth,
+    dailySales,
   };
 }

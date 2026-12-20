@@ -3,35 +3,35 @@ import * as ImagePicker from "expo-image-picker";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    KeyboardAvoidingView,
-    Modal,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useAuth } from "../../../../../contexts/AuthContext";
 import {
-    getMerchantAccess,
-    type MerchantAccess,
+  getMerchantAccess,
+  type MerchantAccess,
 } from "../../../../../services/merchantAccessService";
 import {
-    createMerchantProduct,
-    getMerchantMode,
-    getMerchantProductCategories,
-    lookupMerchantProductBarcode,
-    uploadMerchantProductImage,
-    type BarcodeLookupProduct,
-    type MerchantMode,
-    type MerchantProductCategory,
+  createMerchantProduct,
+  getMerchantMode,
+  getMerchantProductCategories,
+  lookupMerchantProductBarcode,
+  uploadMerchantProductImage,
+  type BarcodeLookupProduct,
+  type MerchantMode,
+  type MerchantProductCategory,
 } from "../../../../../services/merchantProductService";
 
 const C = {
@@ -700,12 +700,14 @@ const styles = StyleSheet.create({
     backgroundColor: C.bg,
   },
   header: {
-    backgroundColor: C.navy,
-    paddingTop: 55,
+    backgroundColor: C.white,
+    paddingTop: 20,
     paddingHorizontal: 20,
     paddingBottom: 25,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
   },
   headerTop: {
     flexDirection: "row",
@@ -716,24 +718,24 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: "#FFFFFF20",
+    backgroundColor: "#F0F4F9",
     justifyContent: "center",
     alignItems: "center",
   },
   headerCaption: {
-    color: "#C8D7E8",
+    color: C.muted,
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 2,
   },
   heading: {
-    color: C.white,
+    color: C.navy,
     fontSize: 25,
     fontWeight: "900",
     marginTop: 24,
   },
   subheading: {
-    color: "#C8D7E8",
+    color: C.muted,
     fontSize: 12,
     marginTop: 6,
   },

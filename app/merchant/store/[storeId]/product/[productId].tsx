@@ -3,39 +3,39 @@ import * as ImagePicker from "expo-image-picker";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    KeyboardAvoidingView,
-    Modal,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 import { useAuth } from "../../../../../contexts/AuthContext";
 import {
-    getMerchantAccess,
-    type MerchantAccess,
+  getMerchantAccess,
+  type MerchantAccess,
 } from "../../../../../services/merchantAccessService";
 import {
-    activateMerchantProduct,
-    adjustMerchantProductStock,
-    deactivateMerchantProduct,
-    getMerchantMode,
-    getMerchantProductImageUrl,
-    getMerchantProductInventoryHistory,
-    getMerchantProducts,
-    updateMerchantProduct,
-    uploadMerchantProductImage,
-    type AdjustMerchantStockInput,
-    type InventoryHistory,
-    type MerchantMode,
-    type MerchantProduct,
+  activateMerchantProduct,
+  adjustMerchantProductStock,
+  deactivateMerchantProduct,
+  getMerchantMode,
+  getMerchantProductImageUrl,
+  getMerchantProductInventoryHistory,
+  getMerchantProducts,
+  updateMerchantProduct,
+  uploadMerchantProductImage,
+  type AdjustMerchantStockInput,
+  type InventoryHistory,
+  type MerchantMode,
+  type MerchantProduct,
 } from "../../../../../services/merchantProductService";
 
 const C = {
@@ -949,9 +949,11 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: C.white,
-    paddingTop: 55,
+    paddingTop: 20,
     paddingHorizontal: 20,
-    paddingBottom: 20,
+    paddingBottom: 25,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
     borderBottomWidth: 1,
     borderBottomColor: C.border,
   },
@@ -966,7 +968,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: C.bg,
+    backgroundColor: "#F0F4F9",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -981,8 +983,8 @@ const styles = StyleSheet.create({
   heading: {
     color: C.navy,
     fontSize: 25,
-    fontWeight: "800",
-    marginTop: 20,
+    fontWeight: "900",
+    marginTop: 24,
   },
 
   subheading: {

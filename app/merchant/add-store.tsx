@@ -3,30 +3,30 @@ import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-    ActivityIndicator,
-    KeyboardAvoidingView,
-    Modal,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 
 import {
-    getBarangays,
-    getMunicipalities,
-    getProvinces,
-    type Barangay,
-    type Municipality,
-    type Province,
+  getBarangays,
+  getMunicipalities,
+  getProvinces,
+  type Barangay,
+  type Municipality,
+  type Province,
 } from "../../services/addressService";
 
 import {
-    createMerchantStore,
-    uploadMerchantStorePermit,
+  createMerchantStore,
+  uploadMerchantStorePermit,
 } from "../../services/merchantStoreService";
 
 import type { MerchantStore } from "../../services/merchantAccessService";
@@ -577,15 +577,11 @@ export default function AddStoreScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.screen}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={0}
     >
       <View style={styles.header}>
         <View style={styles.headerTop}>
-          <View>
-            <Text style={styles.brand}>MOVO</Text>
-            <Text style={styles.headerCaption}>MERCHANT REGISTRATION</Text>
-          </View>
-
           <Pressable style={styles.closeButton} onPress={() => router.back()}>
             <Ionicons name="close" size={23} color={C.charcoal} />
           </Pressable>
@@ -980,7 +976,7 @@ const styles = StyleSheet.create({
 
   header: {
     backgroundColor: C.surface,
-    paddingTop: 55,
+    paddingTop: 10,
     paddingHorizontal: 23,
     paddingBottom: 25,
     borderBottomWidth: 1,
@@ -1019,16 +1015,16 @@ const styles = StyleSheet.create({
 
   heading: {
     color: C.charcoal,
-    fontSize: 25,
+    fontSize: 20,
     fontWeight: "900",
-    marginTop: 25,
+    marginTop: 15,
   },
 
   subheading: {
     color: C.secondary,
     fontSize: 12,
     lineHeight: 19,
-    marginTop: 7,
+    marginTop: 5,
   },
 
   progressContainer: {

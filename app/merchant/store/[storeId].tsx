@@ -2,19 +2,19 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-    ActivityIndicator,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
 
 import { useAuth } from "../../../contexts/AuthContext";
 import {
-    getMerchantAccess,
-    type MerchantAccess,
-    type MerchantStore,
+  getMerchantAccess,
+  type MerchantAccess,
+  type MerchantStore,
 } from "../../../services/merchantAccessService";
 
 const C = {
@@ -278,12 +278,14 @@ const styles = StyleSheet.create({
     padding: 28,
   },
   header: {
-    backgroundColor: C.navy,
-    paddingTop: 55,
+    backgroundColor: C.white,
+    paddingTop: 20,
     paddingHorizontal: 20,
     paddingBottom: 27,
     borderBottomLeftRadius: 25,
     borderBottomRightRadius: 25,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
   },
   headerTop: {
     flexDirection: "row",
@@ -294,24 +296,24 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: "#FFFFFF20",
+    backgroundColor: "#F0F4F9",
     alignItems: "center",
     justifyContent: "center",
   },
   headerCaption: {
-    color: "#C8D7E8",
+    color: C.muted,
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 2,
   },
   heading: {
-    color: C.white,
+    color: C.navy,
     fontSize: 24,
     fontWeight: "900",
     marginTop: 26,
   },
   subheading: {
-    color: "#C8D7E8",
+    color: C.muted,
     fontSize: 12,
     marginTop: 7,
   },

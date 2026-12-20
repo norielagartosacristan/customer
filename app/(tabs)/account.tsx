@@ -543,12 +543,14 @@ const styles = StyleSheet.create({
   },
 
   hero: {
-    backgroundColor: C.navy,
+    backgroundColor: C.white,
     paddingTop: 48,
     paddingHorizontal: 22,
     paddingBottom: 20,
     borderBottomLeftRadius: 27,
     borderBottomRightRadius: 27,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
   },
   heroTop: {
     flexDirection: "row",
@@ -556,13 +558,13 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   brand: {
-    color: C.white,
+    color: C.navy,
     fontSize: 21,
     fontWeight: "900",
     letterSpacing: 2,
   },
   heroCaption: {
-    color: "#AFC4DF",
+    color: C.muted,
     fontSize: 9,
     letterSpacing: 2,
     fontWeight: "800",
@@ -575,10 +577,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 9,
     borderRadius: 20,
-    backgroundColor: "#FFFFFF20",
+    backgroundColor: "#F0F4F9",
   },
   personalButtonText: {
-    color: C.white,
+    color: C.navy,
     fontSize: 11,
     fontWeight: "800",
   },
@@ -604,9 +606,12 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   profileText: { flex: 1 },
-  greeting: { color: "#B9CBE0", fontSize: 12 },
+  greeting: {
+    color: C.muted,
+    fontSize: 12,
+  },
   customerName: {
-    color: C.white,
+    color: C.navy,
     fontSize: 21,
     fontWeight: "900",
     marginTop: 2,

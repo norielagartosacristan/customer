@@ -4,7 +4,6 @@ import { Address, getAddresses } from "@/services/addressService";
 import { API_URL } from "@/services/api";
 import { addCartItem } from "@/services/cartService";
 import { getProducts, Product } from "@/services/productService";
-import { getStores, Store } from "@/services/storeService";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -13,6 +12,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -26,10 +26,11 @@ const COLORS = {
   navy: "#102A4C",
   blue: "#2878E5",
   orange: "#FF9F43",
-  white: "#F5F8FC",
+  white: "#FFFFFF",
   text: "#24364B",
-  muted: "#8492A6",
-  border: "#E7EDF5",
+  muted: "#7B8798",
+  border: "#E9EDF2",
+  bg: "#F7F8FA",
 };
 
 const API_ORIGIN = API_URL.replace(/\/api\/?$/, "");
@@ -48,15 +49,14 @@ function formatPrice(price: number) {
 }
 
 export default function HomeScreen() {
-  const [stores, setStores] = useState<Store[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
   const [productsLoading, setProductsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
   const [productsError, setProductsError] = useState("");
+  const [categoryMenuVisible, setCategoryMenuVisible] = useState(false);
+
   const { user } = useAuth();
   const [deliveryAddress, setDeliveryAddress] = useState<Address | null>(null);
 
@@ -64,11 +64,8 @@ export default function HomeScreen() {
     async (addressId: string | null, isActive: () => boolean = () => true) => {
       if (user && !addressId) {
         if (isActive()) {
-          setStores([]);
           setProducts([]);
-          setError("");
           setProductsError("");
-          setLoading(false);
           setProductsLoading(false);
           setRefreshing(false);
         }
@@ -76,52 +73,30 @@ export default function HomeScreen() {
       }
 
       if (isActive()) {
-        setLoading(true);
         setProductsLoading(true);
-        setError("");
         setProductsError("");
       }
 
-      const productsPromise = getProducts(addressId);
+      try {
+        const result = await getProducts(addressId);
 
-      const storesPromise = addressId
-        ? getStores(addressId)
-        : Promise.resolve([] as Store[]);
+        if (!isActive()) return;
 
-      const [storesResult, productsResult] = await Promise.allSettled([
-        storesPromise,
-        productsPromise,
-      ]);
-
-      if (!isActive()) return;
-
-      if (storesResult.status === "fulfilled") {
-        setStores(storesResult.value);
-        setError("");
-      } else {
-        setStores([]);
-        setError(
-          storesResult.reason instanceof Error
-            ? storesResult.reason.message
-            : "Unable to load stores.",
-        );
-      }
-
-      if (productsResult.status === "fulfilled") {
-        setProducts(productsResult.value);
+        setProducts(result);
         setProductsError("");
-      } else {
+      } catch (err) {
+        if (!isActive()) return;
+
         setProducts([]);
         setProductsError(
-          productsResult.reason instanceof Error
-            ? productsResult.reason.message
-            : "Unable to load products.",
+          err instanceof Error ? err.message : "Unable to load products.",
         );
+      } finally {
+        if (isActive()) {
+          setProductsLoading(false);
+          setRefreshing(false);
+        }
       }
-
-      setLoading(false);
-      setProductsLoading(false);
-      setRefreshing(false);
     },
     [user],
   );
@@ -132,10 +107,9 @@ export default function HomeScreen() {
 
       const loadHome = async () => {
         setDeliveryAddress(null);
-        setStores([]);
         setProducts([]);
-        setLoading(true);
         setProductsLoading(true);
+        setProductsError("");
 
         if (!user) {
           await loadCatalog(null, () => isActive);
@@ -159,19 +133,12 @@ export default function HomeScreen() {
           if (!isActive) return;
 
           setDeliveryAddress(null);
-          setStores([]);
           setProducts([]);
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Unable to load delivery address.",
-          );
           setProductsError(
             err instanceof Error
               ? err.message
               : "Unable to load delivery address.",
           );
-          setLoading(false);
           setProductsLoading(false);
         }
       };
@@ -230,15 +197,12 @@ export default function HomeScreen() {
     });
   }, [products, search, selectedCategory]);
 
-  const filteredStores = useMemo(() => {
-    const query = search.trim().toLowerCase();
+  const featuredProducts = useMemo(
+    () => filteredProducts.slice(0, 5),
+    [filteredProducts],
+  );
 
-    if (!query) return stores;
-
-    return stores.filter((store) =>
-      `${store.name} ${store.address || ""}`.toLowerCase().includes(query),
-    );
-  }, [stores, search]);
+  const exploreProducts = filteredProducts;
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -284,7 +248,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -296,52 +260,112 @@ export default function HomeScreen() {
           />
         }
       >
-        <View style={styles.header}>
-          <View style={styles.headerTop}>
-            <View>
-              <Text style={styles.brand}>MOVO</Text>
-              <Text style={styles.tagline}>YOUR TOWN. DELIVERED.</Text>
-            </View>
-
-            <Pressable
-              style={styles.locationIcon}
-              onPress={() => router.push("/addresses")}
-            >
-              <Ionicons name="location-outline" size={23} color="#FFFFFF" />
-            </Pressable>
-          </View>
-
-          <View style={styles.locationSection}>
-            <Text style={styles.locationLabel}>DELIVERING TO</Text>
-            <Pressable
-              style={styles.locationRow}
-              onPress={() => router.push("/addresses")}
-            >
-              <Ionicons name="location" size={18} color={COLORS.orange} />
-              <Text style={styles.locationText} numberOfLines={2}>
-                {deliveryLocationText}
-              </Text>
-              <Ionicons name="chevron-down" size={17} color="#FFFFFF" />
-            </Pressable>
-          </View>
-
+        {/* TOP SEARCH BAR */}
+        <View style={styles.topBar}>
           <View style={styles.searchContainer}>
             <Ionicons name="search" size={21} color={COLORS.muted} />
+
             <TextInput
               value={search}
               onChangeText={setSearch}
-              placeholder="What are you looking for?"
+              placeholder="Search products, brands..."
               placeholderTextColor={COLORS.muted}
               style={styles.searchInput}
               returnKeyType="search"
             />
+
             {search.length > 0 && (
               <Pressable onPress={() => setSearch("")}>
                 <Ionicons name="close-circle" size={20} color={COLORS.muted} />
               </Pressable>
             )}
           </View>
+
+          <Pressable
+            style={styles.menuButton}
+            onPress={() => setCategoryMenuVisible(true)}
+          >
+            <Ionicons name="menu-outline" size={27} color={COLORS.white} />
+          </Pressable>
         </View>
+
+        <Modal
+          visible={categoryMenuVisible}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setCategoryMenuVisible(false)}
+        >
+          <View style={styles.categoryModalOverlay}>
+            <Pressable
+              style={styles.categoryModalBackdrop}
+              onPress={() => setCategoryMenuVisible(false)}
+            />
+
+            <View style={styles.categoryDrawer}>
+              <View style={styles.categoryDrawerHeader}>
+                <View>
+                  <Text style={styles.categoryDrawerTitle}>
+                    Explore Categories
+                  </Text>
+                  <Text style={styles.categoryDrawerSubtitle}>
+                    Discover products from local stores
+                  </Text>
+                </View>
+
+                <Pressable
+                  onPress={() => setCategoryMenuVisible(false)}
+                  style={styles.categoryCloseButton}
+                >
+                  <Ionicons name="close" size={24} color={COLORS.navy} />
+                </Pressable>
+              </View>
+
+              <Pressable
+                style={styles.categoryMenuItem}
+                onPress={() => {
+                  setSelectedCategory(null);
+                  setCategoryMenuVisible(false);
+                }}
+              >
+                <Text style={styles.categoryMenuText}>All Products</Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={19}
+                  color={COLORS.muted}
+                />
+              </Pressable>
+
+              {categories.map((category) => (
+                <Pressable
+                  key={category}
+                  style={styles.categoryMenuItem}
+                  onPress={() => {
+                    setSelectedCategory(category);
+                    setCategoryMenuVisible(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.categoryMenuText,
+                      selectedCategory === category && {
+                        color: COLORS.blue,
+                        fontWeight: "800",
+                      },
+                    ]}
+                  >
+                    {category}
+                  </Text>
+
+                  <Ionicons
+                    name="chevron-forward"
+                    size={19}
+                    color={COLORS.muted}
+                  />
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        </Modal>
 
         {/* CATEGORIES */}
         <View style={styles.categorySection}>
@@ -365,32 +389,6 @@ export default function HomeScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.categoryList}
           >
-            <Pressable
-              style={styles.categoryItem}
-              onPress={() => setSelectedCategory(null)}
-            >
-              <View
-                style={[
-                  styles.categoryIcon,
-                  selectedCategory === null && styles.categoryIconActive,
-                ]}
-              >
-                <Ionicons
-                  name="apps-outline"
-                  size={23}
-                  color={selectedCategory === null ? "#FFFFFF" : COLORS.blue}
-                />
-              </View>
-              <Text
-                style={[
-                  styles.categoryText,
-                  selectedCategory === null && styles.categoryTextActive,
-                ]}
-              >
-                All
-              </Text>
-            </Pressable>
-
             {categories.map((category) => {
               const active = selectedCategory === category;
 
@@ -469,17 +467,18 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          {/* PRODUCTS */}
+          {/* EXPLORE ALL PRODUCTS */}
           <View style={styles.sectionHeader}>
             <View>
-              <Text style={styles.sectionTitle}>Discover Products</Text>
+              <Text style={styles.sectionTitle}>Explore Products</Text>
               <Text style={styles.sectionSubtitle}>
-                Shop local products in your delivery area
+                Find more products from local stores
               </Text>
             </View>
+
             <View style={styles.storeCount}>
               <Text style={styles.storeCountText}>
-                {filteredProducts.length} PRODUCTS
+                {exploreProducts.length} PRODUCTS
               </Text>
             </View>
           </View>
@@ -502,7 +501,7 @@ export default function HomeScreen() {
                 Try again
               </Text>
             </View>
-          ) : filteredProducts.length === 0 ? (
+          ) : exploreProducts.length === 0 ? (
             <View style={styles.stateContainer}>
               <Ionicons name="cube-outline" size={42} color={COLORS.muted} />
               <Text style={styles.stateTitle}>No products found</Text>
@@ -514,10 +513,8 @@ export default function HomeScreen() {
             </View>
           ) : (
             <View style={styles.productGrid}>
-              {filteredProducts.map((product) => {
+              {exploreProducts.map((product) => {
                 const imageUrl = getImageUrl(product.image);
-                const isAdding = addingProductId === product.id;
-                const isOutOfStock = product.stock <= 0;
 
                 return (
                   <Pressable
@@ -552,15 +549,12 @@ export default function HomeScreen() {
                       <Text style={styles.productName} numberOfLines={2}>
                         {product.name}
                       </Text>
-
                       <Text style={styles.productPrice}>
                         {formatPrice(product.price)}
                       </Text>
-
                       <Text style={styles.productStore} numberOfLines={1}>
                         {product.storeName}
                       </Text>
-
                       <Text style={styles.productStock}>
                         {product.stock} available
                       </Text>
@@ -570,125 +564,9 @@ export default function HomeScreen() {
               })}
             </View>
           )}
-
-          {/* STORES */}
-          <View style={styles.sectionHeader}>
-            <View>
-              <Text style={styles.sectionTitle}>Stores Near You</Text>
-              <Text style={styles.sectionSubtitle}>
-                Discover stores in your delivery area
-              </Text>
-            </View>
-            <View style={styles.storeCount}>
-              <Text style={styles.storeCountText}>{stores.length} STORES</Text>
-            </View>
-          </View>
-
-          {loading ? (
-            <View style={styles.stateContainer}>
-              <ActivityIndicator size="large" color={COLORS.blue} />
-              <Text style={styles.stateText}>Loading stores...</Text>
-            </View>
-          ) : error ? (
-            <View style={styles.stateContainer}>
-              <Ionicons
-                name="cloud-offline-outline"
-                size={42}
-                color={COLORS.muted}
-              />
-              <Text style={styles.stateTitle}>Unable to load stores</Text>
-              <Text style={styles.stateText}>{error}</Text>
-              <Text style={styles.retryText} onPress={onRefresh}>
-                Try again
-              </Text>
-            </View>
-          ) : filteredStores.length === 0 ? (
-            <View style={styles.stateContainer}>
-              <Ionicons
-                name="storefront-outline"
-                size={42}
-                color={COLORS.muted}
-              />
-              <Text style={styles.stateTitle}>No matching stores</Text>
-              <Text style={styles.stateText}>Try another search term.</Text>
-            </View>
-          ) : (
-            <View style={styles.storeList}>
-              {filteredStores.map((store) => {
-                const imageUrl = getImageUrl(store.coverImage || store.logo);
-
-                return (
-                  <Pressable
-                    key={store.id}
-                    style={styles.storeCard}
-                    onPress={() => {
-                      const storePath = `/store/${store.id}`;
-
-                      console.log("OPENING STORE:", storePath);
-
-                      router.push(storePath as any);
-                    }}
-                  >
-                    <View style={styles.storeImageContainer}>
-                      {imageUrl ? (
-                        <Image
-                          source={{ uri: imageUrl }}
-                          style={styles.storeImage}
-                          resizeMode="cover"
-                        />
-                      ) : (
-                        <View style={styles.imagePlaceholder}>
-                          <Ionicons
-                            name="storefront"
-                            size={42}
-                            color={COLORS.blue}
-                          />
-                        </View>
-                      )}
-                    </View>
-
-                    <View style={styles.storeInfo}>
-                      <Text style={styles.storeName}>{store.name}</Text>
-
-                      <View style={styles.addressRow}>
-                        <Ionicons
-                          name="location-outline"
-                          size={15}
-                          color={COLORS.muted}
-                        />
-                        <Text style={styles.storeAddress} numberOfLines={2}>
-                          {store.address || "Ragay, Camarines Sur"}
-                        </Text>
-                      </View>
-
-                      {store.description ? (
-                        <Text style={styles.storeDescription} numberOfLines={2}>
-                          {store.description}
-                        </Text>
-                      ) : null}
-
-                      <View style={styles.storeFooter}>
-                        <View style={styles.activeBadge}>
-                          <View style={styles.activeDot} />
-                          <Text style={styles.activeText}>Available</Text>
-                        </View>
-
-                        <Ionicons
-                          name="chevron-forward-circle"
-                          size={25}
-                          color={COLORS.blue}
-                        />
-                      </View>
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-
           <View style={styles.footer}>
             <Text style={styles.footerText}>
-              MOVO GO • Supporting local businesses near you
+              MOVO • Supporting local businesses near you
             </Text>
           </View>
         </View>
@@ -700,15 +578,15 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.bg,
   },
   header: {
-    backgroundColor: COLORS.navy,
+    backgroundColor: COLORS.white,
     paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 28,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    paddingTop: 16,
+    paddingBottom: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
   headerTop: {
     flexDirection: "row",
@@ -716,57 +594,60 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   brand: {
-    color: "#FFFFFF",
-    fontSize: 27,
+    color: COLORS.navy,
+    fontSize: 29,
     fontWeight: "900",
-    letterSpacing: 1,
+    letterSpacing: -1.2,
   },
   brandAccent: {
     color: COLORS.orange,
   },
   tagline: {
-    color: "#C7D5E7",
-    fontSize: 12,
+    color: COLORS.muted,
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 1.8,
     marginTop: 2,
   },
   locationIcon: {
-    width: 43,
-    height: 43,
-    borderRadius: 14,
-    backgroundColor: "#294565",
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    backgroundColor: "#F1F4F8",
     alignItems: "center",
     justifyContent: "center",
   },
   locationSection: {
-    marginTop: 25,
+    marginTop: 20,
   },
   locationLabel: {
-    color: "#AFC2D9",
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 1,
+    color: COLORS.muted,
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 1.3,
   },
   locationRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 7,
-    marginTop: 5,
+    marginTop: 6,
   },
   locationText: {
-    color: "#FFFFFF",
-    fontSize: 15,
+    color: COLORS.navy,
+    fontSize: 13,
     fontWeight: "700",
     flex: 1,
   },
   searchContainer: {
-    height: 51,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 13,
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
+    backgroundColor: "#F3F5F8",
+    borderRadius: 15,
     paddingHorizontal: 15,
-    gap: 10,
-    marginTop: 21,
+    height: 52,
+    borderWidth: 1,
+    borderColor: "#E9EDF2",
   },
   searchInput: {
     flex: 1,
@@ -774,178 +655,205 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   content: {
-    padding: 18,
+    paddingHorizontal: 18,
+    paddingTop: 20,
+    paddingBottom: 30,
   },
   welcomeCard: {
-    backgroundColor: COLORS.navy,
-    borderRadius: 18,
-    padding: 19,
+    backgroundColor: "#EAF1FA",
+    borderRadius: 24,
+    minHeight: 205,
+    padding: 22,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#DFE8F3",
   },
   welcomeTextContainer: {
     flex: 1,
+    paddingRight: 5,
   },
   welcomeEyebrow: {
-    color: COLORS.orange,
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 1,
-    marginBottom: 9,
+    color: COLORS.blue,
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.5,
+    marginBottom: 12,
   },
   welcomeTitle: {
-    color: "#FFFFFF",
-    fontSize: 22,
+    color: COLORS.navy,
+    fontSize: 25,
     fontWeight: "900",
-    lineHeight: 28,
+    lineHeight: 31,
+    letterSpacing: -0.8,
   },
   welcomeSubtitle: {
-    color: "#C7D5E7",
-    fontSize: 11,
-    marginTop: 8,
-    lineHeight: 16,
+    color: "#64758B",
+    fontSize: 12,
+    marginTop: 10,
+    lineHeight: 18,
   },
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 27,
-    marginBottom: 15,
+    marginTop: 30,
+    marginBottom: 16,
   },
   sectionTitle: {
     color: COLORS.navy,
-    fontSize: 20,
+    fontSize: 21,
     fontWeight: "900",
+    letterSpacing: -0.5,
   },
   sectionSubtitle: {
     color: COLORS.muted,
     fontSize: 12,
-    marginTop: 4,
+    marginTop: 5,
   },
   storeCount: {
-    backgroundColor: "#EAF2FF",
-    borderRadius: 20,
-    paddingHorizontal: 10,
+    backgroundColor: "#EAF1FA",
+    borderRadius: 10,
+    paddingHorizontal: 11,
     paddingVertical: 7,
   },
   storeCountText: {
-    color: COLORS.blue,
-    fontSize: 10,
-    fontWeight: "800",
+    color: COLORS.navy,
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.5,
   },
   productGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    rowGap: 14,
+    rowGap: 16,
   },
   productCard: {
     width: "48.5%",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 15,
+    backgroundColor: COLORS.white,
+    borderRadius: 19,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: "#EAEFF4",
   },
   productImageContainer: {
     width: "100%",
-    aspectRatio: 1,
-    backgroundColor: "#EAF2FF",
+    aspectRatio: 0.95,
+    backgroundColor: "#F0F3F7",
   },
+
   productImage: {
     width: "100%",
     height: "100%",
   },
+
   productPlaceholder: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
   },
+
   productInfo: {
-    padding: 11,
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 15,
   },
+
   productName: {
     color: COLORS.navy,
-    fontSize: 14,
-    fontWeight: "800",
-    minHeight: 36,
+    fontSize: 13,
+    fontWeight: "700",
+    lineHeight: 19,
+    minHeight: 38,
   },
+
   productPrice: {
-    color: COLORS.blue,
-    fontSize: 16,
+    color: COLORS.navy,
+    fontSize: 18,
     fontWeight: "900",
-    marginTop: 6,
+    letterSpacing: -0.4,
+    marginTop: 9,
   },
   productStore: {
     color: COLORS.muted,
-    fontSize: 11,
-    marginTop: 5,
+    fontSize: 10,
+    fontWeight: "600",
+    marginTop: 6,
   },
   productStock: {
-    color: "#267A4B",
+    color: "#26845B",
     fontSize: 10,
     fontWeight: "700",
-    marginTop: 5,
+    marginTop: 7,
   },
   storeList: {
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    rowGap: 14,
+    rowGap: 16,
   },
   storeCard: {
     width: "48.5%",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 14,
+    backgroundColor: COLORS.white,
+    borderRadius: 19,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: "#EAEFF4",
   },
+
   storeImageContainer: {
-    height: 155,
-    backgroundColor: "#EAF2FF",
+    height: 145,
+    backgroundColor: "#F0F3F7",
   },
+
   storeImage: {
     width: "100%",
     height: "100%",
   },
+
   imagePlaceholder: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
   },
+
   storeInfo: {
-    padding: 15,
+    padding: 13,
   },
   storeName: {
     color: COLORS.navy,
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "800",
+    lineHeight: 19,
   },
+
   addressRow: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 5,
-    marginTop: 7,
+    marginTop: 8,
   },
+
   storeAddress: {
     flex: 1,
     color: COLORS.muted,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 10,
+    lineHeight: 15,
   },
   storeDescription: {
     color: COLORS.text,
-    fontSize: 12,
-    marginTop: 7,
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 8,
   },
   storeFooter: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: 13,
+    marginTop: 14,
   },
   activeBadge: {
     flexDirection: "row",
@@ -954,18 +862,18 @@ const styles = StyleSheet.create({
     backgroundColor: "#EDF8F1",
     paddingHorizontal: 9,
     paddingVertical: 6,
-    borderRadius: 20,
+    borderRadius: 8,
   },
   activeDot: {
-    width: 7,
-    height: 7,
+    width: 6,
+    height: 6,
     borderRadius: 4,
     backgroundColor: "#269B5B",
   },
   activeText: {
     color: "#267A4B",
-    fontSize: 11,
-    fontWeight: "700",
+    fontSize: 10,
+    fontWeight: "800",
   },
   stateContainer: {
     alignItems: "center",
@@ -1109,22 +1017,163 @@ const styles = StyleSheet.create({
   },
 
   heroIllustration: {
-    width: 76,
-    height: 76,
-    borderRadius: 25,
-    backgroundColor: "#294565",
+    width: 88,
+    height: 88,
+    borderRadius: 28,
+    backgroundColor: COLORS.navy,
     alignItems: "center",
     justifyContent: "center",
-    marginLeft: 5,
+    marginLeft: 4,
   },
 
   heroIllustrationCircle: {
     position: "absolute",
-    width: 12,
-    height: 12,
+    width: 15,
+    height: 15,
     borderRadius: 8,
     backgroundColor: COLORS.orange,
-    top: 7,
-    right: 7,
+    top: 8,
+    right: 8,
+  },
+
+  featuredSection: {
+    marginTop: 28,
+  },
+
+  featuredHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 15,
+  },
+
+  featuredList: {
+    paddingRight: 18,
+    gap: 14,
+  },
+
+  featuredCard: {
+    width: 178,
+    backgroundColor: COLORS.white,
+    borderRadius: 20,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#EAEFF4",
+  },
+
+  featuredImageContainer: {
+    width: "100%",
+    height: 155,
+    backgroundColor: "#F0F3F7",
+  },
+
+  featuredImage: {
+    width: "100%",
+    height: "100%",
+  },
+
+  featuredInfo: {
+    paddingHorizontal: 12,
+    paddingVertical: 13,
+  },
+
+  featuredName: {
+    color: COLORS.navy,
+    fontSize: 13,
+    fontWeight: "700",
+    lineHeight: 19,
+    minHeight: 38,
+  },
+
+  featuredPrice: {
+    color: COLORS.navy,
+    fontSize: 17,
+    fontWeight: "900",
+    marginTop: 8,
+  },
+
+  featuredStore: {
+    color: COLORS.muted,
+    fontSize: 10,
+    marginTop: 5,
+  },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 16,
+    backgroundColor: COLORS.white,
+  },
+
+  menuButton: {
+    width: 52,
+    height: 52,
+    borderRadius: 15,
+    backgroundColor: COLORS.navy,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  categoryModalOverlay: {
+    flex: 1,
+    justifyContent: "flex-end",
+  },
+
+  categoryModalBackdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(16, 42, 76, 0.45)",
+  },
+
+  categoryDrawer: {
+    backgroundColor: COLORS.white,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    paddingHorizontal: 22,
+    paddingTop: 24,
+    paddingBottom: 40,
+  },
+
+  categoryDrawerHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 22,
+  },
+
+  categoryDrawerTitle: {
+    fontSize: 21,
+    fontWeight: "900",
+    color: COLORS.navy,
+  },
+
+  categoryDrawerSubtitle: {
+    fontSize: 12,
+    color: COLORS.muted,
+    marginTop: 5,
+  },
+
+  categoryCloseButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "#F3F5F8",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  categoryMenuItem: {
+    minHeight: 54,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+
+  categoryMenuText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: COLORS.text,
   },
 });

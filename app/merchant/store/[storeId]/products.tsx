@@ -269,7 +269,7 @@ export default function MerchantProductsScreen() {
       <View style={styles.header}>
         <View style={styles.headerTop}>
           <Pressable style={styles.backButton} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={21} color={C.white} />
+            <Ionicons name="arrow-back" size={21} color={C.navy} />
           </Pressable>
 
           <Text style={styles.headerCaption}>MOVO MERCHANT</Text>
@@ -396,12 +396,12 @@ const styles = StyleSheet.create({
   },
 
   header: {
-    backgroundColor: C.navy,
+    backgroundColor: C.white,
     paddingTop: 55,
     paddingHorizontal: 20,
     paddingBottom: 25,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
   },
 
   headerTop: {
@@ -414,27 +414,29 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: "#FFFFFF20",
+    backgroundColor: C.bg,
     justifyContent: "center",
     alignItems: "center",
+    borderWidth: 1,
+    borderColor: C.border,
   },
 
   headerCaption: {
-    color: "#C8D7E8",
+    color: C.muted,
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 2,
   },
 
   heading: {
-    color: C.white,
+    color: C.navy,
     fontSize: 25,
     fontWeight: "900",
     marginTop: 24,
   },
 
   subheading: {
-    color: "#C8D7E8",
+    color: C.muted,
     fontSize: 12,
     marginTop: 6,
   },

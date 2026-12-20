@@ -2,30 +2,26 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
-    ActivityIndicator,
-    Pressable,
-    RefreshControl,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
 
 import { useAuth } from "../../contexts/AuthContext";
 import {
-    getMerchantAccess,
-    type MerchantAccess,
-    type MerchantStore,
-    type StaffStore,
+  getMerchantAccess,
+  type MerchantAccess,
+  type MerchantStore,
+  type StaffStore,
 } from "../../services/merchantAccessService";
+import { calculateMerchantSalesStats } from "../../services/merchantDashboardService";
 import {
-    calculateMerchantDashboardStats,
-    type DashboardPeriod,
-    type MerchantDashboardStats,
-} from "../../services/merchantDashboardService";
-import {
-    getMerchantDashboardOrders,
-    type MerchantOrder,
+  getMerchantDashboardOrders,
+  type MerchantOrder,
 } from "../../services/merchantOrderService";
 
 const C = {
@@ -40,24 +36,6 @@ const C = {
   red: "#C45B50",
   softGreen: "#EAF2EC",
   softRed: "#F8EBE8",
-};
-
-const PERIODS: { label: string; value: DashboardPeriod }[] = [
-  { label: "Today", value: "TODAY" },
-  { label: "This Week", value: "THIS_WEEK" },
-  { label: "This Month", value: "THIS_MONTH" },
-  { label: "All Time", value: "ALL_TIME" },
-];
-
-const EMPTY_STATS: MerchantDashboardStats = {
-  totalOrders: 0,
-  pending: 0,
-  confirmed: 0,
-  processing: 0,
-  readyForPickup: 0,
-  completed: 0,
-  cancelled: 0,
-  codCollected: 0,
 };
 
 function formatCurrency(value: number): string {
@@ -94,7 +72,6 @@ export default function MerchantHomeScreen() {
 
   const [access, setAccess] = useState<MerchantAccess | null>(null);
   const [orders, setOrders] = useState<MerchantOrder[]>([]);
-  const [period, setPeriod] = useState<DashboardPeriod>("TODAY");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -206,9 +183,7 @@ export default function MerchantHomeScreen() {
     (store) => store.status === "ACTIVE",
   ).length;
 
-  const stats = showDashboard
-    ? calculateMerchantDashboardStats(orders, period)
-    : EMPTY_STATS;
+  const stats = calculateMerchantSalesStats(orders);
 
   const handleStorePress = (store: MerchantStore) => {
     router.push(`/merchant/store/${store.id}` as never);
@@ -323,40 +298,14 @@ export default function MerchantHomeScreen() {
           <>
             <View style={styles.dashboardHeading}>
               <View>
-                <Text style={styles.sectionTitle}>Order Performance</Text>
+                <Text style={styles.sectionTitle}>Sales Overview</Text>
                 <Text style={styles.sectionSubtitle}>
                   {isOwner
-                    ? "Combined performance of your active stores"
-                    : "Performance of your assigned stores"}
+                    ? "Combined sales from your active stores"
+                    : "Sales from your assigned stores"}
                 </Text>
               </View>
               <Ionicons name="analytics-outline" size={23} color={C.gold} />
-            </View>
-
-            <View style={styles.periodContainer}>
-              {PERIODS.map((item) => {
-                const selected = period === item.value;
-
-                return (
-                  <Pressable
-                    key={item.value}
-                    style={[
-                      styles.periodButton,
-                      selected && styles.periodButtonActive,
-                    ]}
-                    onPress={() => setPeriod(item.value)}
-                  >
-                    <Text
-                      style={[
-                        styles.periodText,
-                        selected && styles.periodTextActive,
-                      ]}
-                    >
-                      {item.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
             </View>
 
             {dashboardError ? (
@@ -368,61 +317,78 @@ export default function MerchantHomeScreen() {
               <>
                 <View style={styles.metricGrid}>
                   <MetricCard
-                    title="Total Orders"
-                    value={stats.totalOrders}
-                    icon="receipt-outline"
+                    title="Total Sales"
+                    value={formatCurrency(stats.totalSales)}
+                    icon="wallet-outline"
                   />
                   <MetricCard
-                    title="Pending"
-                    value={stats.pending}
-                    icon="time-outline"
-                    accent={C.gold}
-                  />
-                  <MetricCard
-                    title="Confirmed"
-                    value={stats.confirmed}
-                    icon="checkmark-circle-outline"
+                    title="Sales Today"
+                    value={formatCurrency(stats.salesToday)}
+                    icon="calendar-outline"
                     accent={C.green}
                   />
                   <MetricCard
-                    title="Processing"
-                    value={stats.processing}
-                    icon="sync-outline"
+                    title="This Month"
+                    value={formatCurrency(stats.salesThisMonth)}
+                    icon="calendar"
                     accent="#8B8066"
-                  />
-                  <MetricCard
-                    title="Ready for Pickup"
-                    value={stats.readyForPickup}
-                    icon="bicycle-outline"
-                    accent={C.gold}
-                  />
-                  <MetricCard
-                    title="Completed"
-                    value={stats.completed}
-                    icon="checkmark-done-outline"
-                    accent={C.green}
-                  />
-                  <MetricCard
-                    title="Cancelled"
-                    value={stats.cancelled}
-                    icon="close-circle-outline"
-                    accent={C.red}
                   />
                 </View>
 
-                <View style={styles.codCard}>
-                  <View style={styles.codIcon}>
-                    <Ionicons name="wallet-outline" size={25} color={C.gold} />
+                <View style={styles.salesChartCard}>
+                  <View style={styles.salesChartHeader}>
+                    <View>
+                      <Text style={styles.salesChartTitle}>Sales Trend</Text>
+                      <Text style={styles.salesChartSubtitle}>
+                        Collected COD sales · Last 7 days
+                      </Text>
+                    </View>
+                    <View style={styles.chartLegend}>
+                      <View style={styles.chartLegendDot} />
+                      <Text style={styles.chartLegendText}>Sales</Text>
+                    </View>
                   </View>
-                  <View style={styles.codDetails}>
-                    <Text style={styles.codLabel}>COD Collected</Text>
-                    <Text style={styles.codAmount}>
-                      {formatCurrency(stats.codCollected)}
-                    </Text>
-                    <Text style={styles.codCaption}>
-                      Based on collected COD payment records
-                    </Text>
-                  </View>
+
+                  {(() => {
+                    const maxSales = Math.max(
+                      ...stats.dailySales.map((item) => item.amount),
+                      1,
+                    );
+
+                    return (
+                      <View style={styles.chartBars}>
+                        {stats.dailySales.map((item) => (
+                          <View key={item.date} style={styles.chartColumn}>
+                            <Text style={styles.chartAmount} numberOfLines={1}>
+                              {item.amount > 0
+                                ? item.amount >= 1000
+                                  ? `₱${(item.amount / 1000).toFixed(1)}k`
+                                  : `₱${item.amount.toFixed(0)}`
+                                : ""}
+                            </Text>
+                            <View style={styles.chartBarTrack}>
+                              <View
+                                style={[
+                                  styles.chartBar,
+                                  {
+                                    height: `${
+                                      item.amount > 0
+                                        ? Math.max(
+                                            (item.amount / maxSales) * 100,
+                                            4,
+                                          )
+                                        : 0
+                                    }%`,
+                                  },
+                                ]}
+                              />
+                            </View>
+                            <Text style={styles.chartLabel}>{item.label}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    );
+                  })()}
                 </View>
               </>
             )}
@@ -558,7 +524,7 @@ const styles = StyleSheet.create({
   },
 
   brand: {
-    fontSize: 25,
+    fontSize: 21,
     fontWeight: "800",
     letterSpacing: 1.2,
     color: "#252525",
@@ -582,11 +548,11 @@ const styles = StyleSheet.create({
   },
 
   headerContent: {
-    marginTop: 30,
+    marginTop: 20,
   },
 
   heading: {
-    fontSize: 27,
+    fontSize: 19,
     fontWeight: "800",
     letterSpacing: -0.7,
     color: "#252525",
@@ -665,32 +631,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 4,
   },
-  periodContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 7,
-    marginBottom: 15,
-  },
-  periodButton: {
-    backgroundColor: C.white,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
-  periodButtonActive: {
-    backgroundColor: C.charcoal,
-    borderColor: C.charcoal,
-  },
-  periodText: {
-    color: C.muted,
-    fontSize: 10,
-    fontWeight: "800",
-  },
-  periodTextActive: {
-    color: C.white,
-  },
   metricGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -700,12 +640,12 @@ const styles = StyleSheet.create({
   },
   metricCard: {
     width: "31.5%",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
+    backgroundColor: C.white,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#EEEEEE",
+    borderColor: C.border,
     padding: 10,
-    minHeight: 100,
+    minHeight: 112,
   },
   metricIcon: {
     width: 35,
@@ -716,9 +656,10 @@ const styles = StyleSheet.create({
   },
   metricValue: {
     color: C.charcoal,
-    fontSize: 23,
+    fontSize: 13,
     fontWeight: "900",
     marginTop: 10,
+    letterSpacing: -0.3,
   },
   metricTitle: {
     color: C.muted,
@@ -726,41 +667,85 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginTop: 3,
   },
-  codCard: {
+  salesChartCard: {
+    backgroundColor: C.white,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: C.border,
+    padding: 16,
+    marginTop: 14,
+  },
+  salesChartHeader: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: C.charcoal,
-    borderRadius: 17,
-    padding: 17,
-    marginTop: 12,
+    justifyContent: "space-between",
+    marginBottom: 18,
   },
-  codIcon: {
-    width: 47,
-    height: 47,
-    borderRadius: 14,
-    backgroundColor: "#FFFFFF15",
+  salesChartTitle: {
+    color: C.charcoal,
+    fontSize: 15,
+    fontWeight: "900",
+  },
+  salesChartSubtitle: {
+    color: C.muted,
+    fontSize: 10,
+    marginTop: 4,
+  },
+  chartLegend: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 5,
   },
-  codDetails: {
-    flex: 1,
-    marginLeft: 13,
+  chartLegendDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: C.gold,
   },
-  codLabel: {
-    color: "#D3D0C6",
-    fontSize: 11,
+  chartLegendText: {
+    color: C.muted,
+    fontSize: 10,
     fontWeight: "700",
   },
-  codAmount: {
-    color: C.white,
-    fontSize: 23,
-    fontWeight: "900",
-    marginTop: 4,
+  chartBars: {
+    height: 160,
+    flexDirection: "row",
+    alignItems: "stretch",
+    justifyContent: "space-between",
+    gap: 7,
   },
-  codCaption: {
-    color: "#BDB9AE",
+  chartColumn: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "flex-end",
+    minWidth: 0,
+  },
+  chartAmount: {
+    color: C.muted,
+    fontSize: 8,
+    fontWeight: "700",
+    height: 15,
+    maxWidth: "100%",
+  },
+  chartBarTrack: {
+    width: "100%",
+    height: 118,
+    justifyContent: "flex-end",
+    backgroundColor: C.ivory,
+    borderRadius: 7,
+    overflow: "hidden",
+  },
+  chartBar: {
+    width: "100%",
+    backgroundColor: C.gold,
+    borderTopLeftRadius: 7,
+    borderTopRightRadius: 7,
+  },
+  chartLabel: {
+    color: C.muted,
     fontSize: 9,
-    marginTop: 4,
+    fontWeight: "700",
+    marginTop: 7,
   },
   dashboardError: {
     flexDirection: "row",
