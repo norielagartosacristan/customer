@@ -25,6 +25,7 @@ export interface OrderItem {
   quantity: number;
   unitPrice: number | string;
   lineTotal: number | string;
+  customerLineTotal: number | string;
   product: OrderProduct | null;
 }
 

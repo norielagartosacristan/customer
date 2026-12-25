@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "MOVO GO",
+    "name": "MOVO",
     "slug": "movo-go-customer",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -34,7 +34,7 @@
         {
           "image": "./assets/images/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#102A4C"
+          "backgroundColor": "#F5F8FC"
         }
       ],
       "expo-secure-store",

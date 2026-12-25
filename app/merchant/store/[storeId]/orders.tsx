@@ -860,32 +860,90 @@ export default function MerchantOrdersScreen() {
                   <View
                     key={item.id}
                     style={{
-                      flexDirection: "row",
-                      justifyContent: "space-between",
                       paddingVertical: 10,
                       borderBottomWidth: 1,
                       borderBottomColor: C.border,
                     }}
                   >
-                    <View style={{ flex: 1 }}>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        justifyContent: "space-between",
+                      }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: C.navy, fontWeight: "700" }}>
+                          {item.productName}
+                        </Text>
+                        <Text style={{ color: C.muted, fontSize: 12 }}>
+                          {item.quantity} × {money(item.unitPrice)}
+                        </Text>
+                      </View>
+
                       <Text style={{ color: C.navy, fontWeight: "700" }}>
-                        {item.productName}
-                      </Text>
-                      <Text style={{ color: C.muted, fontSize: 12 }}>
-                        {item.quantity} × {money(item.unitPrice)}
+                        {money(item.lineTotal)}
                       </Text>
                     </View>
-                    <Text style={{ color: C.navy, fontWeight: "700" }}>
-                      {money(item.lineTotal)}
-                    </Text>
+
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        justifyContent: "space-between",
+                        marginTop: 5,
+                      }}
+                    >
+                      <Text style={{ color: C.muted, fontSize: 12 }}>
+                        MOVO markup
+                      </Text>
+                      <Text style={{ color: C.muted, fontSize: 12 }}>
+                        {money(item.platformMarkupAmount)}
+                      </Text>
+                    </View>
+
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        justifyContent: "space-between",
+                        marginTop: 3,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: C.navy,
+                          fontSize: 12,
+                          fontWeight: "700",
+                        }}
+                      >
+                        Customer item total
+                      </Text>
+                      <Text
+                        style={{
+                          color: C.navy,
+                          fontSize: 12,
+                          fontWeight: "700",
+                        }}
+                      >
+                        {money(item.customerLineTotal)}
+                      </Text>
+                    </View>
                   </View>
                 ))}
 
                 <Text style={styles.modalTitle}>Payment Summary</Text>
 
                 <View style={styles.modalHeader}>
-                  <Text>Subtotal</Text>
+                  <Text>Merchant Product Subtotal</Text>
                   <Text>{money(selectedOrder.subtotal)}</Text>
+                </View>
+
+                <View style={styles.modalHeader}>
+                  <View>
+                    <Text>MOVO Platform Markup</Text>
+                    <Text style={{ color: C.muted, fontSize: 11 }}>
+                      Customer-paid ({selectedOrder.order.platformMarkupRate}%)
+                    </Text>
+                  </View>
+                  <Text>{money(selectedOrder.platformMarkupAmount)}</Text>
                 </View>
 
                 <View style={styles.modalHeader}>
@@ -893,9 +951,19 @@ export default function MerchantOrdersScreen() {
                   <Text>{money(selectedOrder.deliveryFee)}</Text>
                 </View>
 
-                <View style={[styles.modalHeader, { marginTop: 15 }]}>
+                <View
+                  style={[
+                    styles.modalHeader,
+                    {
+                      marginTop: 15,
+                      paddingTop: 12,
+                      borderTopWidth: 1,
+                      borderTopColor: C.border,
+                    },
+                  ]}
+                >
                   <Text style={{ fontWeight: "900", color: C.navy }}>
-                    Total
+                    Customer COD Total
                   </Text>
                   <Text
                     style={{ fontWeight: "900", color: C.blue, fontSize: 18 }}
@@ -904,6 +972,16 @@ export default function MerchantOrdersScreen() {
                   </Text>
                 </View>
 
+                <Text
+                  style={{
+                    color: C.muted,
+                    fontSize: 11,
+                    marginTop: 6,
+                  }}
+                >
+                  MOVO markup is paid by the customer and is not deducted from
+                  your merchant product earnings.
+                </Text>
                 <Text style={styles.modalDescription}>
                   Payment Method: Cash on Delivery
                 </Text>

@@ -2,7 +2,7 @@
 import { Platform } from "react-native";
 
 const LOCAL_API_URL = "http://localhost:5000/api";
-const ANDROID_API_URL = "http://10.0.0.129:5000/api";
+const ANDROID_API_URL = "http://192.168.1.3:5000/api";
 
 const AUTH_TOKEN_KEY = "movo_go_customer_token";
 

@@ -7,10 +7,12 @@ import { getProducts, Product } from "@/services/productService";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useMemo, useState } from "react";
+import type React from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Dimensions,
   Image,
   Modal,
   Pressable,
@@ -48,6 +50,40 @@ function formatPrice(price: number) {
   })}`;
 }
 
+const HERO_SLIDES = [
+  {
+    eyebrow: "WELCOME TO MOVO",
+    title: "Your community,\njust a tap away.",
+    subtitle:
+      "Discover products from local stores and enjoy convenient delivery.",
+    icon: "storefront-outline" as const,
+    background: "#EAF1FA",
+    accent: "#2878E5",
+    iconBackground: "#102A4C",
+  },
+  {
+    eyebrow: "SUPPORT LOCAL",
+    title: "Shop local.\nGrow together.",
+    subtitle:
+      "Find everyday favorites from businesses right in your community.",
+    icon: "heart-outline" as const,
+    background: "#FFF2E6",
+    accent: "#E8892F",
+    iconBackground: "#FF9F43",
+  },
+  {
+    eyebrow: "CONVENIENT DELIVERY",
+    title: "Your favorites,\non the way.",
+    subtitle: "A simpler way to order from the stores you already love.",
+    icon: "bicycle-outline" as const,
+    background: "#EAF5EF",
+    accent: "#26845B",
+    iconBackground: "#246B50",
+  },
+];
+
+const HERO_WIDTH = Dimensions.get("window").width - 36;
+
 export default function HomeScreen() {
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -56,6 +92,8 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [productsError, setProductsError] = useState("");
   const [categoryMenuVisible, setCategoryMenuVisible] = useState(false);
+  const [activeHeroSlide, setActiveHeroSlide] = useState(0);
+  const heroScrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
 
   const { user } = useAuth();
   const [deliveryAddress, setDeliveryAddress] = useState<Address | null>(null);
@@ -151,6 +189,21 @@ export default function HomeScreen() {
     }, [user?.id, loadCatalog]),
   );
 
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveHeroSlide((current) => {
+        const next = (current + 1) % HERO_SLIDES.length;
+        heroScrollRef.current?.scrollTo({
+          x: next * HERO_WIDTH,
+          animated: true,
+        });
+        return next;
+      });
+    }, 4500);
+
+    return () => clearInterval(timer);
+  }, []);
+
   const deliveryLocationText =
     user && deliveryAddress
       ? [
@@ -196,11 +249,6 @@ export default function HomeScreen() {
       return isAvailable && matchesCategory && matchesSearch;
     });
   }, [products, search, selectedCategory]);
-
-  const featuredProducts = useMemo(
-    () => filteredProducts.slice(0, 5),
-    [filteredProducts],
-  );
 
   const exploreProducts = filteredProducts;
 
@@ -260,33 +308,76 @@ export default function HomeScreen() {
           />
         }
       >
-        {/* TOP SEARCH BAR */}
-        <View style={styles.topBar}>
-          <View style={styles.searchContainer}>
-            <Ionicons name="search" size={21} color={COLORS.muted} />
+        {/* PREMIUM HEADER */}
+        <View style={styles.premiumHeader}>
+          <View style={styles.headerTop}>
+            <View>
+              <Text style={styles.brand}>MOVO</Text>
+              <Text style={styles.tagline}>Your local marketplace</Text>
+            </View>
 
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Search products, brands..."
-              placeholderTextColor={COLORS.muted}
-              style={styles.searchInput}
-              returnKeyType="search"
-            />
-
-            {search.length > 0 && (
-              <Pressable onPress={() => setSearch("")}>
-                <Ionicons name="close-circle" size={20} color={COLORS.muted} />
-              </Pressable>
-            )}
+            <Pressable
+              style={styles.headerIconButton}
+              onPress={() => router.push("/notifications" as any)}
+            >
+              <Ionicons
+                name="notifications-outline"
+                size={23}
+                color={COLORS.navy}
+              />
+            </Pressable>
           </View>
 
           <Pressable
-            style={styles.menuButton}
-            onPress={() => setCategoryMenuVisible(true)}
+            style={styles.deliveryLocation}
+            onPress={() => router.push("/addresses" as any)}
           >
-            <Ionicons name="menu-outline" size={27} color={COLORS.white} />
+            <View style={styles.locationIconBox}>
+              <Ionicons name="location" size={19} color={COLORS.orange} />
+            </View>
+
+            <View style={{ flex: 1 }}>
+              <Text style={styles.locationLabel}>DELIVERING TO</Text>
+              <Text style={styles.locationValue} numberOfLines={1}>
+                {deliveryLocationText || "Select your delivery address"}
+              </Text>
+            </View>
+
+            <Ionicons name="chevron-down" size={19} color={COLORS.navy} />
           </Pressable>
+
+          {/* SEARCH BAR */}
+          <View style={styles.premiumSearchRow}>
+            <View style={styles.premiumSearchContainer}>
+              <Ionicons name="search" size={21} color={COLORS.muted} />
+
+              <TextInput
+                value={search}
+                onChangeText={setSearch}
+                placeholder="Search products, brands..."
+                placeholderTextColor={COLORS.muted}
+                style={styles.searchInput}
+                returnKeyType="search"
+              />
+
+              {search.length > 0 && (
+                <Pressable onPress={() => setSearch("")}>
+                  <Ionicons
+                    name="close-circle"
+                    size={20}
+                    color={COLORS.muted}
+                  />
+                </Pressable>
+              )}
+            </View>
+
+            <Pressable
+              style={styles.menuButton}
+              onPress={() => setCategoryMenuVisible(true)}
+            >
+              <Ionicons name="options-outline" size={25} color={COLORS.white} />
+            </Pressable>
+          </View>
         </View>
 
         <Modal
@@ -367,106 +458,87 @@ export default function HomeScreen() {
           </View>
         </Modal>
 
-        {/* CATEGORIES */}
-        <View style={styles.categorySection}>
-          <View style={styles.categoryHeader}>
-            <View>
-              <Text style={styles.sectionTitle}>Categories</Text>
-              <Text style={styles.sectionSubtitle}>
-                Find products by category
-              </Text>
-            </View>
-
-            {selectedCategory !== null && (
-              <Pressable onPress={() => setSelectedCategory(null)}>
-                <Text style={styles.clearCategoryText}>Clear</Text>
-              </Pressable>
-            )}
-          </View>
-
+        {/* MOVO HERO SLIDESHOW */}
+        <View style={styles.heroSection}>
           <ScrollView
+            ref={heroScrollRef}
             horizontal
+            pagingEnabled
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.categoryList}
+            decelerationRate="fast"
+            onMomentumScrollEnd={(event) => {
+              const index = Math.round(
+                event.nativeEvent.contentOffset.x / HERO_WIDTH,
+              );
+              setActiveHeroSlide(index);
+            }}
           >
-            {categories.map((category) => {
-              const active = selectedCategory === category;
-
-              let icon: keyof typeof Ionicons.glyphMap = "grid-outline";
-
-              switch (category.toLowerCase()) {
-                case "food & beverages":
-                  icon = "fast-food-outline";
-                  break;
-                case "electronics":
-                  icon = "phone-portrait-outline";
-                  break;
-                case "fruits & vegetables":
-                  icon = "nutrition-outline";
-                  break;
-                case "personal care":
-                  icon = "heart-outline";
-                  break;
-              }
-
-              return (
-                <Pressable
-                  key={category}
-                  style={styles.categoryItem}
-                  onPress={() => setSelectedCategory(category)}
+            {HERO_SLIDES.map((slide) => (
+              <View
+                key={slide.eyebrow}
+                style={[
+                  styles.heroSlide,
+                  { width: HERO_WIDTH, backgroundColor: slide.background },
+                ]}
+              >
+                <View style={styles.heroSlideText}>
+                  <View style={styles.heroSlideEyebrowRow}>
+                    <View
+                      style={[
+                        styles.heroSlideDot,
+                        { backgroundColor: slide.accent },
+                      ]}
+                    />
+                    <Text
+                      style={[styles.heroSlideEyebrow, { color: slide.accent }]}
+                    >
+                      {slide.eyebrow}
+                    </Text>
+                  </View>
+                  <Text style={styles.heroSlideTitle}>{slide.title}</Text>
+                  <Text style={styles.heroSlideSubtitle}>{slide.subtitle}</Text>
+                </View>
+                <View
+                  style={[
+                    styles.heroSlideIconWrap,
+                    { backgroundColor: slide.iconBackground },
+                  ]}
                 >
+                  <Ionicons name={slide.icon} size={54} color={COLORS.white} />
                   <View
                     style={[
-                      styles.categoryIcon,
-                      active && styles.categoryIconActive,
+                      styles.heroSlideIconAccent,
+                      { backgroundColor: slide.accent },
                     ]}
-                  >
-                    <Ionicons
-                      name={icon}
-                      size={23}
-                      color={active ? "#FFFFFF" : COLORS.blue}
-                    />
-                  </View>
-
-                  <Text
-                    style={[
-                      styles.categoryText,
-                      active && styles.categoryTextActive,
-                    ]}
-                    numberOfLines={2}
-                  >
-                    {category}
-                  </Text>
-                </Pressable>
-              );
-            })}
+                  />
+                </View>
+              </View>
+            ))}
           </ScrollView>
+
+          <View style={styles.heroPagination}>
+            {HERO_SLIDES.map((slide, index) => (
+              <Pressable
+                key={slide.eyebrow}
+                accessibilityRole="button"
+                accessibilityLabel={`Go to banner ${index + 1}`}
+                onPress={() => {
+                  setActiveHeroSlide(index);
+                  heroScrollRef.current?.scrollTo({
+                    x: index * HERO_WIDTH,
+                    animated: true,
+                  });
+                }}
+                style={[
+                  styles.heroPaginationDot,
+                  activeHeroSlide === index && styles.heroPaginationDotActive,
+                ]}
+              />
+            ))}
+          </View>
         </View>
 
         <View style={styles.content}>
-          <View style={styles.welcomeCard}>
-            <View style={styles.welcomeTextContainer}>
-              <View style={styles.heroBadge}>
-                <View style={styles.heroBadgeDot} />
-                <Text style={styles.welcomeEyebrow}>LOCAL MARKETPLACE</Text>
-              </View>
-
-              <Text style={styles.welcomeTitle}>
-                Everything local.{"\n"}Delivered to you.
-              </Text>
-
-              <Text style={styles.welcomeSubtitle}>
-                Discover your favorite products from stores around your
-                community.
-              </Text>
-            </View>
-
-            <View style={styles.heroIllustration}>
-              <Ionicons name="bicycle" size={66} color={COLORS.orange} />
-              <View style={styles.heroIllustrationCircle} />
-            </View>
-          </View>
-
           {/* EXPLORE ALL PRODUCTS */}
           <View style={styles.sectionHeader}>
             <View>
@@ -758,7 +830,7 @@ const styles = StyleSheet.create({
 
   productInfo: {
     paddingHorizontal: 12,
-    paddingTop: 12,
+    paddingTop: 8,
     paddingBottom: 15,
   },
 
@@ -772,10 +844,10 @@ const styles = StyleSheet.create({
 
   productPrice: {
     color: COLORS.navy,
-    fontSize: 18,
+    fontSize: 15,
     fontWeight: "900",
     letterSpacing: -0.4,
-    marginTop: 9,
+    marginTop: 2,
   },
   productStore: {
     color: COLORS.muted,
@@ -947,93 +1019,87 @@ const styles = StyleSheet.create({
   disabledButton: {
     opacity: 0.6,
   },
-  categorySection: {
-    marginTop: 25,
+  heroSection: {
+    marginTop: 16,
     marginBottom: 2,
+    paddingHorizontal: 18,
   },
-
-  categoryHeader: {
+  heroSlide: {
+    minHeight: 205,
+    borderRadius: 23,
+    paddingHorizontal: 20,
+    paddingVertical: 20,
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 14,
+    overflow: "hidden",
   },
-
-  categoryList: {
-    gap: 16,
-    paddingBottom: 5,
+  heroSlideText: {
+    flex: 1,
+    paddingRight: 6,
   },
-
-  categoryItem: {
-    width: 76,
-    alignItems: "center",
-    gap: 7,
-  },
-
-  categoryIcon: {
-    width: 58,
-    height: 58,
-    borderRadius: 19,
-    backgroundColor: "#EAF2FF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  categoryIconActive: {
-    backgroundColor: COLORS.blue,
-  },
-
-  categoryText: {
-    color: COLORS.text,
-    fontSize: 10,
-    fontWeight: "700",
-    textAlign: "center",
-    minHeight: 28,
-  },
-
-  categoryTextActive: {
-    color: COLORS.blue,
-    fontWeight: "900",
-  },
-
-  clearCategoryText: {
-    color: COLORS.blue,
-    fontSize: 12,
-    fontWeight: "800",
-  },
-
-  heroBadge: {
+  heroSlideEyebrowRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 7,
-    marginBottom: 13,
+    marginBottom: 12,
   },
-
-  heroBadgeDot: {
+  heroSlideDot: {
     width: 7,
     height: 7,
-    borderRadius: 5,
-    backgroundColor: COLORS.orange,
+    borderRadius: 4,
   },
-
-  heroIllustration: {
-    width: 88,
-    height: 88,
+  heroSlideEyebrow: {
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.2,
+  },
+  heroSlideTitle: {
+    color: COLORS.navy,
+    fontSize: 23,
+    lineHeight: 28,
+    fontWeight: "900",
+    letterSpacing: -0.7,
+  },
+  heroSlideSubtitle: {
+    color: "#64758B",
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 9,
+    maxWidth: 215,
+  },
+  heroSlideIconWrap: {
+    width: 86,
+    height: 86,
     borderRadius: 28,
-    backgroundColor: COLORS.navy,
     alignItems: "center",
     justifyContent: "center",
-    marginLeft: 4,
+    marginLeft: 5,
   },
-
-  heroIllustrationCircle: {
+  heroSlideIconAccent: {
     position: "absolute",
-    width: 15,
-    height: 15,
-    borderRadius: 8,
-    backgroundColor: COLORS.orange,
-    top: 8,
-    right: 8,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    top: 7,
+    right: 7,
+  },
+  heroPagination: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    marginTop: 12,
+  },
+  heroPaginationDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: "#CBD3DE",
+  },
+  heroPaginationDotActive: {
+    width: 22,
+    backgroundColor: COLORS.blue,
   },
 
   featuredSection: {
@@ -1175,5 +1241,64 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "600",
     color: COLORS.text,
+  },
+
+  premiumHeader: {
+    backgroundColor: COLORS.white,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 18,
+  },
+
+  headerIconButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    backgroundColor: COLORS.bg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  deliveryLocation: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: COLORS.bg,
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 16,
+    gap: 11,
+  },
+
+  locationIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    backgroundColor: COLORS.white,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  locationValue: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: COLORS.navy,
+    marginTop: 3,
+  },
+
+  premiumSearchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+
+  premiumSearchContainer: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: COLORS.bg,
+    borderRadius: 15,
+    paddingHorizontal: 14,
+    height: 52,
+    gap: 10,
   },
 });

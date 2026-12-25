@@ -1,30 +1,30 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { useCart } from "@/contexts/CartContext";
 import {
-    Address,
-    DeliveryQuote,
-    getAddresses,
-    getDeliveryQuote,
+  Address,
+  DeliveryQuote,
+  getAddresses,
+  getDeliveryQuote,
 } from "@/services/addressService";
 import {
-    CheckoutOrder,
-    CustomerCart,
-    checkoutCart,
-    getCart,
+  CheckoutOrder,
+  CustomerCart,
+  checkoutCart,
+  getCart,
 } from "@/services/cartService";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -559,9 +559,7 @@ export default function CheckoutScreen() {
 
           <View style={styles.summaryCard}>
             <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>
-                Items ({cart.items.length})
-              </Text>
+              <Text style={styles.summaryLabel}>Items Subtotal</Text>
               <Text style={styles.summaryValue}>{formatPrice(subtotal)}</Text>
             </View>
 
@@ -582,8 +580,7 @@ export default function CheckoutScreen() {
             </View>
 
             <Text style={styles.summaryNote}>
-              Final amount will be confirmed by the server when your order is
-              placed.
+              Final amount will be confirmed when your order is placed.
             </Text>
           </View>
         </View>

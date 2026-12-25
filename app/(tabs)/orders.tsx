@@ -294,11 +294,11 @@ export default function OrdersScreen() {
                               "Product"}
                           </Text>
                           <Text style={styles.productQuantity}>
-                            Qty: {item.quantity} × {money(item.unitPrice)}
+                            Qty: {item.quantity}
                           </Text>
                         </View>
                         <Text style={styles.productPrice}>
-                          {money(item.lineTotal)}
+                          {money(item.customerLineTotal)}
                         </Text>
                       </View>
                     ))}
@@ -328,9 +328,11 @@ export default function OrdersScreen() {
 
                 <View style={styles.totalSection}>
                   <View style={styles.totalRow}>
-                    <Text style={styles.totalLabel}>Subtotal</Text>
+                    <Text style={styles.totalLabel}>Items Subtotal</Text>
                     <Text style={styles.totalValue}>
-                      {money(order.subtotal)}
+                      {money(
+                        Number(order.grandTotal) - Number(order.deliveryFee),
+                      )}
                     </Text>
                   </View>
                   <View style={styles.totalRow}>

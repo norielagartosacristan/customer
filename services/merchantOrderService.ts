@@ -9,6 +9,8 @@ export interface MerchantOrderItem {
   quantity: number;
   unitPrice: OrderAmount;
   lineTotal: OrderAmount;
+  platformMarkupAmount: OrderAmount;
+  customerLineTotal: OrderAmount;
   product?: {
     id: string;
     name: string;
@@ -20,6 +22,7 @@ export interface MerchantOrder {
   id: string;
   status: string;
   subtotal: OrderAmount;
+  platformMarkupAmount: OrderAmount;
   deliveryFee: OrderAmount;
   total: OrderAmount;
   createdAt: string;
@@ -32,6 +35,7 @@ export interface MerchantOrder {
     id: string;
     orderNumber: string;
     createdAt: string;
+    platformMarkupRate: OrderAmount;
     customer: {
       firstName: string;
       lastName: string;

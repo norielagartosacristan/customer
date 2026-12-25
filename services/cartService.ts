@@ -54,6 +54,8 @@ export interface CheckoutOrder {
   id: string;
   orderNumber: string;
   subtotal: number | string;
+  platformMarkupRate: number | string;
+  platformMarkupAmount: number | string;
   deliveryFee: number | string;
   grandTotal: number | string;
   paymentMethod: string;
@@ -63,6 +65,7 @@ export interface CheckoutOrder {
     id: string;
     storeId: string;
     subtotal: number | string;
+    platformMarkupAmount: number | string;
     deliveryFee: number | string;
     total: number | string;
     store: CartStore;
