@@ -179,6 +179,20 @@ export async function changeCustomerPassword(
   });
 }
 
+export interface DeleteCustomerAccountInput {
+  currentPassword: string;
+  confirmation: "DELETE";
+}
+
+export async function deleteCustomerAccount(
+  input: DeleteCustomerAccountInput,
+): Promise<void> {
+  await apiRequest("/auth/me", {
+    method: "DELETE",
+    body: JSON.stringify(input),
+  });
+}
+
 export async function registerCustomer(
   input: RegisterInput,
 ): Promise<CustomerUser> {

@@ -423,7 +423,21 @@ export default function AccountScreen() {
                 last
               />
             </View>
-
+            {user.merchant?.applicationStatus !== "PENDING" &&
+              user.merchant?.applicationStatus !== "APPROVED" && (
+                <Pressable
+                  style={[styles.doneButton, styles.deleteAccountButton]}
+                  onPress={() => {
+                    setShowPersonalInfo(false);
+                    router.push("/delete-account");
+                  }}
+                >
+                  <Ionicons name="trash-outline" size={19} color={C.red} />
+                  <Text style={styles.deleteAccountButtonText}>
+                    Delete Account
+                  </Text>
+                </Pressable>
+              )}
             <Pressable
               style={styles.doneButton}
               onPress={() => setShowPersonalInfo(false)}
@@ -990,4 +1004,16 @@ const styles = StyleSheet.create({
     marginTop: 18,
   },
   doneButtonText: { color: C.white, fontSize: 13, fontWeight: "900" },
+  deleteAccountButton: {
+    backgroundColor: "#FCEBEC",
+    borderWidth: 1,
+    borderColor: "#F3D1D1",
+    marginTop: 12,
+  },
+
+  deleteAccountButtonText: {
+    color: C.red,
+    fontSize: 13,
+    fontWeight: "800",
+  },
 });

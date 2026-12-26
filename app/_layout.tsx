@@ -38,6 +38,7 @@ function RootNavigator() {
         <Stack.Screen name="login" />
         <Stack.Screen name="register" />
         <Stack.Screen name="change-password" />
+        <Stack.Screen name="delete-account" />
         <Stack.Screen name="merchant" />
         <Stack.Screen name="modal" options={{ presentation: "modal" }} />
       </Stack>

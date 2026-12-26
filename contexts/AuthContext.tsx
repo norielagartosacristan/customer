@@ -12,6 +12,8 @@ import {
   changeCustomerPassword,
   ChangePasswordInput,
   CustomerUser,
+  deleteCustomerAccount,
+  DeleteCustomerAccountInput,
   getCustomerProfile,
   loginCustomer,
   LoginInput,
@@ -38,6 +40,7 @@ interface AuthContextType {
   changePassword: (input: ChangePasswordInput) => Promise<void>;
   signUp: (input: RegisterInput) => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: (input: DeleteCustomerAccountInput) => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
@@ -177,6 +180,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const deleteAccount = useCallback(
+    async (input: DeleteCustomerAccountInput) => {
+      await deleteCustomerAccount(input);
+      await logoutCustomer();
+      setUser(null);
+    },
+    [],
+  );
+
   const value = useMemo(
     () => ({
       user,
@@ -185,9 +197,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       changePassword,
       signUp,
       signOut,
+      deleteAccount,
       refreshUser,
     }),
-    [user, loading, signIn, changePassword, signUp, signOut, refreshUser],
+    [
+      user,
+      loading,
+      signIn,
+      changePassword,
+      signUp,
+      signOut,
+      deleteAccount,
+      refreshUser,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
